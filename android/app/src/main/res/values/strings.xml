@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LJ Polytechnic Hub</string>
+    <string name="title_activity_main">LJ Polytechnic Hub</string>
+    <string name="package_name">edu.ljpolytechnic.attendancehub</string>
+    <string name="custom_url_scheme">edu.ljpolytechnic.attendancehub</string>
+</resources>

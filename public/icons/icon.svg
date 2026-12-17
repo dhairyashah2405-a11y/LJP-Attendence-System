@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="50%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="cap-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="e0e7ff"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- Background rounded squircle -->
+  <rect width="512" height="512" rx="115" fill="url(#bg-grad)"/>
+
+  <!-- Inner accent ring -->
+  <rect x="16" y="16" width="480" height="480" rx="100" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="4"/>
+
+  <!-- Graduation Cap Icon -->
+  <g filter="url(#shadow)" transform="translate(64, 70)">
+    <!-- Cap top diamond -->
+    <path d="M192 48 L352 128 L192 208 L32 128 Z" fill="#ffffff"/>
+    
+    <!-- Cap skull base -->
+    <path d="M96 160 L96 230 C96 280, 288 280, 288 230 L288 160" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round"/>
+    
+    <!-- Tassel string and bead -->
+    <path d="M304 152 L336 210 L336 290" fill="none" stroke="#fbbf24" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="336" cy="300" r="14" fill="#fbbf24"/>
+    <path d="M326 312 L346 312 L350 350 L322 350 Z" fill="#fbbf24"/>
+  </g>
+
+  <!-- Text Badge -->
+  <text x="256" y="445" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="44" fill="#ffffff" text-anchor="middle" letter-spacing="4">LJP HUB</text>
+</svg>

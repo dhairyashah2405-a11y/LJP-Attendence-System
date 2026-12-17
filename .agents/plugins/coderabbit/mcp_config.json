@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "coderabbit": {
+      "command": "npx.cmd",
+      "args": ["-y", "@coderabbitai/cli", "mcp"],
+      "env": {}
+    }
+  }
+}

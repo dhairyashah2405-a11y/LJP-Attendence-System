@@ -1,0 +1,4 @@
+{
+  "name": "ralph-loop",
+  "description": "Autonomous iteration loop mechanism that continuously refines, runs, tests, and self-corrects until completion criteria or promise tokens are achieved."
+}

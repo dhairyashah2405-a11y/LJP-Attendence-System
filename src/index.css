@@ -1,0 +1,249 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.glass-card-dark {
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(51, 65, 85, 0.6);
+}
+
+/* 3D Transform & Depth Utilities */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.perspective-1500 {
+  perspective: 1500px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+}
+
+.translate-z-6 {
+  transform: translateZ(24px);
+}
+
+.translate-z-10 {
+  transform: translateZ(40px);
+}
+
+.translate-z-16 {
+  transform: translateZ(64px);
+}
+
+/* 3D Floating & Hologram Keyframe Animations */
+@keyframes float3d {
+  0%, 100% {
+    transform: translateY(0px) rotateX(0deg) rotateY(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotateX(2deg) rotateY(-3deg);
+  }
+}
+
+@keyframes pulseGlow3d {
+  0%, 100% {
+    box-shadow: 0 0 25px -5px rgba(99, 102, 241, 0.3), 0 0 10px rgba(168, 85, 247, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 40px 5px rgba(99, 102, 241, 0.5), 0 0 25px rgba(168, 85, 247, 0.4);
+  }
+}
+
+@keyframes holographicScan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0.2;
+  }
+}
+
+@keyframes rotateHologramRing {
+  from {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.05);
+  }
+  to {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+.animate-float-3d {
+  animation: float3d 6s ease-in-out infinite;
+}
+
+.animate-pulse-glow-3d {
+  animation: pulseGlow3d 4s ease-in-out infinite;
+}
+
+.animate-holographic-scan {
+  animation: holographicScan 3s linear infinite;
+}
+
+.animate-hologram-ring {
+  animation: rotateHologramRing 12s linear infinite;
+}
+
+@keyframes scanBeam {
+  0% {
+    top: 8%;
+    opacity: 0.4;
+  }
+  50% {
+    top: 92%;
+    opacity: 1;
+  }
+  100% {
+    top: 8%;
+    opacity: 0.4;
+  }
+}
+
+.animate-scan-beam {
+  animation: scanBeam 2.5s ease-in-out infinite;
+}
+
+/* Theme System Overrides & Backgrounds */
+body.theme-dark,
+body.dark {
+  background-color: #0b0f19;
+  color: #f1f5f9;
+}
+
+body.theme-light {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+body.theme-midnight,
+body.theme-emerald,
+body.theme-sapphire {
+  background-color: #0b0f19;
+  color: #f1f5f9;
+}
+
+body.theme-academic {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+/* Theme card styling */
+.theme-card {
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.dark .theme-card,
+body.theme-dark .theme-card,
+body.theme-midnight .theme-card,
+body.theme-emerald .theme-card,
+body.theme-sapphire .theme-card {
+  background-color: #111827;
+  border-color: #1f2937;
+  color: #f3f4f6;
+}
+
+body.theme-light .theme-card,
+body.theme-academic .theme-card {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+/* Print styles for official letters & hall tickets */
+@media print {
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  body:has(> .print-modal-root) > #root {
+    display: none !important;
+  }
+  body:not(:has(> .print-modal-root)) * {
+    visibility: hidden;
+  }
+  .print-modal-root,
+  .print-modal-card {
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transform: none !important;
+    animation: none !important;
+    display: block !important;
+  }
+  .printable-notice, .printable-notice * {
+    visibility: visible !important;
+  }
+  .printable-notice {
+    position: static !important;
+    width: 100%;
+    overflow: visible !important;
+    margin: 0;
+    padding: 16px;
+    background: white !important;
+    color: black !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+
