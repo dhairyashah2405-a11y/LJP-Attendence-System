@@ -196,8 +196,18 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
     }
 
     if (authMode === 'signup') {
-      if (!name.trim()) {
-        setErrorMessage('Full name is required.');
+      const trimmedName = name.trim();
+      const letterCount = trimmedName.replace(/[^A-Za-z]/g, '').length;
+      if (!trimmedName) {
+        setErrorMessage('Full legal name is required.');
+        return;
+      }
+      if (/\d/.test(trimmedName) || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(trimmedName) || letterCount < 3) {
+        setErrorMessage('The name is not legal. Enter a valid name using at least 3 letters and no digits.');
+        return;
+      }
+      if (selectedRole === 'STUDENT' && !/^\d{12}$/.test(enrollmentNo.trim())) {
+        setErrorMessage('Enrollment No must be exactly 12 digits (e.g. 210410116042).');
         return;
       }
       if (password !== confirmPassword) {
@@ -206,6 +216,10 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
       }
       if (password.length < 6) {
         setErrorMessage('Password must be at least 6 characters.');
+        return;
+      }
+      if (!facePhoto || !faceDescriptor) {
+        setErrorMessage('Face scan is required to sign up. Please capture or upload a clear face photo before continuing.');
         return;
       }
 
@@ -704,10 +718,16 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Shah Dhairya"
+                    minLength={3}
                     required
                     className="w-full bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 rounded-xl pl-10 pr-4 py-2 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all font-sans"
                   />
                 </div>
+                {name.trim().length > 0 && (/\d/.test(name) || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(name.trim()) || name.trim().replace(/[^A-Za-z]/g, '').length < 3) && (
+                  <p className="text-[10px] text-rose-400 mt-1 font-medium">
+                    Name is not legal: use at least 3 letters and no digits.
+                  </p>
+                )}
               </div>
             )}
 
@@ -731,14 +751,26 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Enrollment No
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-medium text-slate-300">
+                      Enrollment No
+                    </label>
+                    <span className={`text-[10px] font-mono font-bold ${
+                      enrollmentNo.length === 12 ? 'text-emerald-400' : 'text-slate-400'
+                    }`}>
+                      {enrollmentNo.length}/12 digits
+                    </span>
+                  </div>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={12}
+                    minLength={12}
+                    pattern="\d{12}"
+                    required
                     value={enrollmentNo}
-                    onChange={(e) => setEnrollmentNo(e.target.value)}
-                    placeholder="210410116042"
+                    onChange={(e) => setEnrollmentNo(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                    placeholder="210410116042 (12 digits)"
                     className="w-full bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 rounded-xl px-3 py-2 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
                   />
                 </div>
@@ -853,12 +885,12 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                      facePhoto
+                      facePhoto && faceDescriptor
                         ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-slate-800 text-slate-400'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
                     }`}
                   >
-                    {facePhoto ? 'Face Captured ✓' : 'For Face ID Sign-In'}
+                    {facePhoto && faceDescriptor ? 'Face Captured ✓' : 'Required *'}
                   </span>
                 </div>
 
@@ -925,7 +957,7 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
                       )}
                     </div>
                     <p className="text-[10px] text-slate-400 leading-snug">
-                      Capture your face photo to enable instant biometric Face ID Sign-In.
+                      Mandatory: scan or upload a clear front face photo to create your account and enable Face ID Sign-In.
                     </p>
                   </div>
                 </div>
@@ -951,11 +983,16 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
             {/* Submit Button */}
             <button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full py-2.5 px-4 rounded-xl font-bold text-sm shadow-lg transition-all flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-60 active:scale-[0.99] bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-600/30"
+              disabled={isSubmitting || (authMode === 'signup' && (!facePhoto || !faceDescriptor))}
+              className="w-full py-2.5 px-4 rounded-xl font-bold text-sm shadow-lg transition-all flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99] bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-600/30"
             >
               {isSubmitting ? (
                 <span>Processing...</span>
+              ) : authMode === 'signup' && (!facePhoto || !faceDescriptor) ? (
+                <>
+                  <ScanFace className="w-4 h-4" />
+                  <span>Scan Face to Continue</span>
+                </>
               ) : (
                 <>
                   <span>
