@@ -58,7 +58,6 @@ import { FaceDatasetManager } from '../components/FaceDatasetManager';
 export const AdminDashboard = ({ setCurrentPath }) => {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const { 
-    isSupabaseConnected,
     currentUser,
     logout,
     roster, 
@@ -678,20 +677,6 @@ export const AdminDashboard = ({ setCurrentPath }) => {
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <ThemeSelector compact={true} />
-            {isSupabaseConnected ? (
-              <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold border border-emerald-200 dark:border-emerald-800">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Supabase Live DB</span>
-              </span>
-            ) : (
-              <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold border border-slate-200 dark:border-slate-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                <span>Supabase Ready</span>
-              </span>
-            )}
-            <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold border border-indigo-200 dark:border-indigo-800">
-              ✓ AICTE & GTU Affiliated
-            </span>
             <button
               onClick={exportStudentsCSV}
               className="px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
