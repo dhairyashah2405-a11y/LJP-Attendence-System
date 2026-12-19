@@ -1681,10 +1681,16 @@ export const AppProvider = ({ children }) => {
       }
       return s;
     }));
+    if (supabaseService.isAvailable()) {
+      supabaseService.updateStudent(studentId, updatedFields);
+    }
   };
 
   const deleteStudentFromRoster = (studentId) => {
     setRoster(prev => prev.filter(s => s.id !== studentId));
+    if (supabaseService.isAvailable()) {
+      supabaseService.deleteStudent(studentId);
+    }
   };
 
   // Admin Operations: Faculty Management
@@ -1753,6 +1759,9 @@ export const AppProvider = ({ children }) => {
 
   const deleteAnnouncement = (annId) => {
     setAnnouncements(prev => prev.filter(a => a.id !== annId));
+    if (supabaseService.isAvailable()) {
+      supabaseService.deleteAnnouncement(annId);
+    }
   };
 
   // Admin Operations: System Settings

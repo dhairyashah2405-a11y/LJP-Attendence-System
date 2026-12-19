@@ -203,7 +203,46 @@ export const supabaseService = {
     }
   },
 
-  // 7. Add Subject
+  // 7. Update Student
+  async updateStudent(studentId, updatedFields) {
+    if (!this.isAvailable()) return { success: false, offline: true };
+
+    try {
+      const payload = {};
+      if (updatedFields.rollNo !== undefined) payload.roll_no = updatedFields.rollNo;
+      if (updatedFields.enrollmentNo !== undefined) payload.enrollment_no = updatedFields.enrollmentNo;
+      if (updatedFields.name !== undefined) payload.name = updatedFields.name;
+      if (updatedFields.department !== undefined) payload.department = updatedFields.department;
+      if (updatedFields.semester !== undefined) payload.semester = updatedFields.semester;
+      if (updatedFields.email !== undefined) payload.email = updatedFields.email;
+      if (updatedFields.parentEmail !== undefined) payload.parent_email = updatedFields.parentEmail;
+      if (updatedFields.status !== undefined) payload.status = updatedFields.status;
+      if (updatedFields.attendanceRate !== undefined) payload.attendance_rate = Number(updatedFields.attendanceRate);
+
+      const { error } = await supabase.from('class_roster').update(payload).eq('id', studentId);
+      if (error) throw error;
+      return { success: true };
+    } catch (err) {
+      console.error('Error updating student in Supabase:', err);
+      return { success: false, error: err };
+    }
+  },
+
+  // 8. Delete Student
+  async deleteStudent(studentId) {
+    if (!this.isAvailable()) return { success: false, offline: true };
+
+    try {
+      const { error } = await supabase.from('class_roster').delete().eq('id', studentId);
+      if (error) throw error;
+      return { success: true };
+    } catch (err) {
+      console.error('Error deleting student from Supabase:', err);
+      return { success: false, error: err };
+    }
+  },
+
+  // 9. Add Subject
   async addSubject(subject) {
     if (!this.isAvailable()) return { success: false, offline: true };
 
@@ -213,8 +252,8 @@ export const supabaseService = {
         code: subject.code,
         name: subject.name,
         short_name: subject.shortName,
-        department: subject.department,
-        semester: subject.semester,
+        department: subject.department || 'Information Technology',
+        semester: subject.semester || 'Sem 5',
         credits: subject.credits,
         faculty: subject.faculty,
         room: subject.room,
@@ -226,6 +265,20 @@ export const supabaseService = {
       return { success: true };
     } catch (err) {
       console.error('Error adding subject to Supabase:', err);
+      return { success: false, error: err };
+    }
+  },
+
+  // 10. Delete Announcement
+  async deleteAnnouncement(annId) {
+    if (!this.isAvailable()) return { success: false, offline: true };
+
+    try {
+      const { error } = await supabase.from('announcements').delete().eq('id', annId);
+      if (error) throw error;
+      return { success: true };
+    } catch (err) {
+      console.error('Error deleting announcement from Supabase:', err);
       return { success: false, error: err };
     }
   }

@@ -37,8 +37,18 @@ import {
   RefreshCw,
   Key,
   Upload,
-  Menu
+  Menu,
+  AlertCircle
 } from 'lucide-react';
+import {
+  validateStudentForm,
+  validateFacultyForm,
+  validateSubjectForm,
+  validateAnnouncementForm,
+  validateSettingsForm,
+  validateScheduleSlotForm,
+  validateAssignmentForm
+} from '../utils/adminValidation';
 import { TiltCard3D } from '../components/TiltCard3D';
 import { UserAvatar } from '../components/UserAvatar';
 import { UserProfileModal } from '../components/UserProfileModal';
@@ -186,6 +196,23 @@ export const AdminDashboard = ({ setCurrentPath }) => {
     qrRefreshRate: adminSettings?.qrRefreshRate || 15
   });
 
+  const [formErrors, setFormErrors] = useState({});
+  const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
+
+  const setFormError = (key, message) =>
+    setFormErrors(prev => ({ ...prev, [key]: message }));
+
+  const clearFormError = (key) =>
+    setFormErrors(prev => (prev[key] ? { ...prev, [key]: '' } : prev));
+
+  const renderFormError = (key) =>
+    formErrors[key] ? (
+      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-semibold flex items-start gap-2">
+        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+        <span>{formErrors[key]}</span>
+      </div>
+    ) : null;
+
   // Derived Analytics
   const minThreshold = adminSettings?.minAttendanceThreshold || 75;
   const atRiskStudents = useMemo(() => {
@@ -254,11 +281,13 @@ export const AdminDashboard = ({ setCurrentPath }) => {
   // Add Student Handler
   const handleAddStudentSubmit = (e) => {
     e.preventDefault();
-    if (!studentForm.name || !studentForm.rollNo || !studentForm.email) {
-      alert("Please enter Name, Roll No, and Email.");
+    const check = validateStudentForm(studentForm, { roster, requireEnrollment: true });
+    if (!check.valid) {
+      setFormError('addStudent', check.error);
       return;
     }
-    addStudentToRoster(studentForm);
+    clearFormError('addStudent');
+    addStudentToRoster(check.sanitized);
     setShowAddStudentModal(false);
     setStudentForm({
       name: '',
@@ -277,7 +306,17 @@ export const AdminDashboard = ({ setCurrentPath }) => {
   const handleEditStudentSubmit = (e) => {
     e.preventDefault();
     if (!selectedStudentForEdit) return;
-    updateStudentInRoster(selectedStudentForEdit.id, selectedStudentForEdit);
+    const check = validateStudentForm(selectedStudentForEdit, {
+      roster,
+      excludeId: selectedStudentForEdit.id,
+      requireEnrollment: false
+    });
+    if (!check.valid) {
+      setFormError('editStudent', check.error);
+      return;
+    }
+    clearFormError('editStudent');
+    updateStudentInRoster(selectedStudentForEdit.id, check.sanitized);
     setShowEditStudentModal(false);
     setSelectedStudentForEdit(null);
   };
@@ -285,13 +324,17 @@ export const AdminDashboard = ({ setCurrentPath }) => {
   // Add Faculty Handler
   const handleAddFacultySubmit = (e) => {
     e.preventDefault();
-    if (!facultyForm.name || !facultyForm.email) {
-      alert("Please fill in Name and Email.");
+    const check = validateFacultyForm(facultyForm, { facultyList });
+    if (!check.valid) {
+      setFormError('addFaculty', check.error);
       return;
     }
+    clearFormError('addFaculty');
     addFaculty({
-      ...facultyForm,
-      subjects: facultyForm.subjects ? facultyForm.subjects.split(',').map(s => s.trim()) : ['General Engineering']
+      ...check.sanitized,
+      subjects: facultyForm.subjects
+        ? facultyForm.subjects.split(',').map(s => s.trim()).filter(Boolean)
+        : ['General Engineering']
     });
     setShowAddFacultyModal(false);
     setFacultyForm({
@@ -307,11 +350,13 @@ export const AdminDashboard = ({ setCurrentPath }) => {
   // Add Subject Handler
   const handleAddSubjectSubmit = (e) => {
     e.preventDefault();
-    if (!subjectForm.name || !subjectForm.code) {
-      alert("Please enter Subject Name and Code.");
+    const check = validateSubjectForm(subjectForm, { subjects });
+    if (!check.valid) {
+      setFormError('addSubject', check.error);
       return;
     }
-    addSubject(subjectForm);
+    clearFormError('addSubject');
+    addSubject(check.sanitized);
     setShowAddSubjectModal(false);
     setSubjectForm({
       code: '',
@@ -328,11 +373,13 @@ export const AdminDashboard = ({ setCurrentPath }) => {
   // Publish Announcement
   const handleAnnouncementSubmit = (e) => {
     e.preventDefault();
-    if (!announcementForm.title || !announcementForm.content) {
-      alert("Please fill in Title and Content.");
+    const check = validateAnnouncementForm(announcementForm);
+    if (!check.valid) {
+      setFormError('announcement', check.error);
       return;
     }
-    publishAnnouncement(announcementForm);
+    clearFormError('announcement');
+    publishAnnouncement(check.sanitized);
     setShowAddAnnouncementModal(false);
     setAnnouncementForm({
       title: '',
@@ -345,8 +392,15 @@ export const AdminDashboard = ({ setCurrentPath }) => {
   // Save Settings
   const handleSaveSettings = (e) => {
     e.preventDefault();
-    updateAdminSettings(settingsForm);
-    alert("Admin policy settings updated successfully!");
+    const check = validateSettingsForm(settingsForm);
+    if (!check.valid) {
+      setFormError('settings', check.error);
+      return;
+    }
+    clearFormError('settings');
+    updateAdminSettings(check.sanitized);
+    setSettingsSavedMsg('Admin policy settings updated successfully!');
+    setTimeout(() => setSettingsSavedMsg(''), 3500);
   };
 
   // Export CSV
@@ -1728,7 +1782,14 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               <p className="text-xs text-slate-500">Configure GTU thresholds, campus boundaries, and dynamic QR refresh rates</p>
             </div>
 
-            <form onSubmit={handleSaveSettings} className="space-y-4 text-xs">
+            <form onSubmit={handleSaveSettings} noValidate className="space-y-4 text-xs">
+              {renderFormError('settings')}
+              {settingsSavedMsg && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{settingsSavedMsg}</span>
+                </div>
+              )}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">
                   Minimum Attendance Threshold (%):
@@ -1850,7 +1911,8 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               </button>
             </div>
 
-            <form onSubmit={handleAddStudentSubmit} className="space-y-3 text-xs">
+            <form onSubmit={handleAddStudentSubmit} noValidate className="space-y-3 text-xs">
+              {renderFormError('addStudent')}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Full Student Name</label>
                 <input
@@ -1876,12 +1938,24 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Enrollment No</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-semibold text-slate-700">Enrollment No</label>
+                    <span className={`text-[10px] font-mono font-bold ${
+                      studentForm.enrollmentNo.length === 12 ? 'text-emerald-600' : 'text-slate-400'
+                    }`}>
+                      {studentForm.enrollmentNo.length}/12
+                    </span>
+                  </div>
                   <input
                     type="text"
-                    placeholder="e.g. 210410116045"
+                    inputMode="numeric"
+                    maxLength={12}
+                    placeholder="210410116045 (12 digits)"
                     value={studentForm.enrollmentNo}
-                    onChange={(e) => setStudentForm({ ...studentForm, enrollmentNo: e.target.value })}
+                    onChange={(e) => {
+                      clearFormError('addStudent');
+                      setStudentForm({ ...studentForm, enrollmentNo: e.target.value.replace(/\D/g, '').slice(0, 12) });
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
                   />
                 </div>
@@ -1984,7 +2058,8 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               </button>
             </div>
 
-            <form onSubmit={handleEditStudentSubmit} className="space-y-3 text-xs">
+            <form onSubmit={handleEditStudentSubmit} noValidate className="space-y-3 text-xs">
+              {renderFormError('editStudent')}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Student Name</label>
                 <input
@@ -2088,7 +2163,8 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               </button>
             </div>
 
-            <form onSubmit={handleAddFacultySubmit} className="space-y-3 text-xs">
+            <form onSubmit={handleAddFacultySubmit} noValidate className="space-y-3 text-xs">
+              {renderFormError('addFaculty')}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Faculty Name</label>
                 <input
@@ -2182,7 +2258,8 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               </button>
             </div>
 
-            <form onSubmit={handleAddSubjectSubmit} className="space-y-3 text-xs">
+            <form onSubmit={handleAddSubjectSubmit} noValidate className="space-y-3 text-xs">
+              {renderFormError('addSubject')}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">GTU Subject Code</label>
@@ -2285,7 +2362,8 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               </button>
             </div>
 
-            <form onSubmit={handleAnnouncementSubmit} className="space-y-3 text-xs">
+            <form onSubmit={handleAnnouncementSubmit} noValidate className="space-y-3 text-xs">
+              {renderFormError('announcement')}
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Headline Title</label>
                 <input
@@ -2377,20 +2455,28 @@ export const AdminDashboard = ({ setCurrentPath }) => {
             </div>
 
             <form
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
+                const check = validateScheduleSlotForm(slotForm);
+                if (!check.valid) {
+                  setFormError('slot', check.error);
+                  return;
+                }
+                clearFormError('slot');
                 if (editingSlot) {
-                  updateScheduleSlot(editingSlot.id, slotForm);
-                  setScheduleSuccessMsg(`Updated slot "${slotForm.subject}"! Synced to student & faculty dashboards.`);
+                  updateScheduleSlot(editingSlot.id, check.sanitized);
+                  setScheduleSuccessMsg(`Updated slot "${check.sanitized.subject}"! Synced to student & faculty dashboards.`);
                 } else {
-                  addScheduleSlot(slotForm);
-                  setScheduleSuccessMsg(`New slot "${slotForm.subject}" added! Synced to student & faculty dashboards.`);
+                  addScheduleSlot(check.sanitized);
+                  setScheduleSuccessMsg(`New slot "${check.sanitized.subject}" added! Synced to student & faculty dashboards.`);
                 }
                 setTimeout(() => setScheduleSuccessMsg(''), 3000);
                 setIsSlotModalOpen(false);
               }}
               className="p-6 space-y-4 text-xs"
             >
+              {renderFormError('slot')}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Time Slot</label>
                 <input
@@ -2532,25 +2618,32 @@ export const AdminDashboard = ({ setCurrentPath }) => {
             </div>
 
             <form
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!assignmentForm.title || !assignmentForm.dueDate) return;
+                const check = validateAssignmentForm(assignmentForm);
+                if (!check.valid) {
+                  setFormError('assignment', check.error);
+                  return;
+                }
+                clearFormError('assignment');
                 addAssignment({
-                  title: assignmentForm.title,
+                  title: check.sanitized.title,
                   subject: assignmentForm.subject,
                   code: assignmentForm.code,
                   dueDate: assignmentForm.dueDate,
-                  points: Number(assignmentForm.points) || 20,
+                  points: check.sanitized.points,
                   faculty: assignmentForm.faculty || 'Prof. Rajesh Sharma',
                   instructions: assignmentForm.instructions,
                   attachmentName: assignmentForm.attachmentName || 'assignment_problem_statement.pdf'
                 });
-                setAssignmentSuccessMsg(`Assignment "${assignmentForm.title}" published! Visible on all student portals.`);
+                setAssignmentSuccessMsg(`Assignment "${check.sanitized.title}" published! Visible on all student portals.`);
                 setTimeout(() => setAssignmentSuccessMsg(''), 3000);
                 setIsAssignmentModalOpen(false);
               }}
               className="p-6 space-y-4 text-xs"
             >
+              {renderFormError('assignment')}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Assignment Title</label>
                 <input
