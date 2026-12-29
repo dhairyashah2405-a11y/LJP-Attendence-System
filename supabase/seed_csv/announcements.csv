@@ -1,0 +1,4 @@
+id,title,content,author,category,date,priority,target_role
+anc_1,Mandatory 75% Attendance GTU Eligibility Notice,"All Semester 5 students must maintain a minimum of 75% overall attendance. Students with attendance between 65-75% must submit medical or duty leave proofs by Friday.",Office of Dean Academic,Academic,2026-10-24,HIGH,ALL
+anc_2,Mid-Semester Examination Schedule Declared,"Mid-sem examinations for Diploma Sem 5 IT & CE will commence from November 10th. Timetable is available on the institute notice board.",Controller of Examinations,Examination,2026-10-22,NORMAL,ALL
+anc_3,AI Face Recognition Attendance System Enabled,"Live multi-angle face recognition and presentation-attack liveness detection are now active across all lecture halls.",HOD Information Technology,Biometric AI,2026-10-18,NORMAL,ALL

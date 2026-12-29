@@ -1,0 +1,6 @@
+id,name,email,designation,department,phone,subjects,sessions_count
+fac_1,Prof. Rajesh Sharma,faculty.ljp@gmail.com,HOD & Associate Professor,Information Technology,+91 94280 12345,"{""Analysis & Design of Algorithms (ADA)""}",0
+fac_2,Dr. Anjali Mehta,anjali.mehta.ljp@gmail.com,Assistant Professor,Information Technology,+91 98251 22334,"{""Computer Networks (CN)""}",0
+fac_3,Prof. K. R. Dave,kr.dave.ljp@gmail.com,Assistant Professor,Computer Engineering,+91 99099 33445,"{""Software Engineering (SE)""}",0
+fac_4,Prof. Sneha Verma,sneha.verma.ljp@gmail.com,Assistant Professor,Information Technology,+91 97243 44556,"{""Python for Data Science""}",0
+fac_5,Prof. H. B. Vyas,hb.vyas.ljp@gmail.com,Assistant Professor,General Department,+91 94265 55667,"{""Integrated Personality Development Course (IPDC)""}",0

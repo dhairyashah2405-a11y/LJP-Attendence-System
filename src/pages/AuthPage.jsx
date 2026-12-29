@@ -32,18 +32,40 @@ import { CameraCaptureModal } from '../components/CameraCaptureModal';
 import { FaceRecognitionScanner } from '../components/FaceRecognitionScanner';
 import { readAndCompressImageFile } from '../utils/cameraApi';
 import { extractFaceDescriptor, preloadFaceModels } from '../utils/faceMatcher';
-import { 
-  signInWithGoogleDirect, 
-  isFirebaseConfigured, 
-  saveFirebaseRuntimeConfig, 
-  getFirebaseConfig 
-} from '../lib/firebase';
+import { validateGoogleAccountEmail, validateProperName } from '../utils/emailValidator';
+
+const BRANCH_CATALOG = [
+  { code: 'CE', label: 'CE — Computer Engineering', department: 'Computer Engineering' },
+  { code: 'IT', label: 'IT — Information Technology', department: 'Information Technology' },
+  { code: 'AIML', label: 'AIML — AI & Machine Learning', department: 'AI & Machine Learning' },
+  { code: 'MECH', label: 'MECH — Mechanical Engineering', department: 'Mechanical Engineering' },
+  { code: 'CIVIL', label: 'CIVIL — Civil Engineering', department: 'Civil Engineering' },
+  { code: 'EE', label: 'EE — Electrical Engineering', department: 'Electrical Engineering' },
+  { code: 'EC', label: 'EC — Electronics & Communication', department: 'Electronics & Communication' },
+  { code: 'AUTO', label: 'AUTO — Automobile Engineering', department: 'Automobile Engineering' },
+  { code: 'CHEM', label: 'CHEM — Chemical Engineering', department: 'Chemical Engineering' },
+  { code: 'IC', label: 'IC — Instrumentation & Control', department: 'Instrumentation & Control' }
+];
+
+const CLASS_ROLL_GROUPS = BRANCH_CATALOG.map(({ code, label, department }) => ({
+  branch: code,
+  label,
+  department,
+  options: [1, 2, 3, 4, 5, 6].flatMap((sem) =>
+    ['A', 'B', 'C', 'D'].map((div) => `${code} ${sem}-${div}`)
+  )
+}));
+
+const ALL_CLASS_ROLL_OPTIONS = CLASS_ROLL_GROUPS.flatMap((g) => g.options);
 
 export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
   const {
     login,
     signup,
     loginWithGoogle,
+    resetPassword,
+    updatePassword,
+    isPasswordRecovery,
     loginWithFaceRecognition,
     getFaceRegisteredAccounts,
     hydrateFaceDescriptors,
@@ -56,22 +78,11 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   
-  // Auth Mode: 'signin' | 'signup'
   const [authMode, setAuthMode] = useState('signin');
-  const validInitialRole = initialRole === 'FACULTY' ? 'FACULTY' : 'STUDENT';
-  const [selectedRole, setSelectedRole] = useState(validInitialRole);
-  
-  // Sign In / Common Fields
-  const getInitialEmail = (role) => {
-    switch (role) {
-      case 'FACULTY': return 'faculty.ljp@gmail.com';
-      case 'STUDENT':
-      default: return 'student.ljp@gmail.com';
-    }
-  };
+  const [selectedRole, setSelectedRole] = useState(initialRole === 'FACULTY' ? 'FACULTY' : 'STUDENT');
 
-  const [email, setEmail] = useState(() => getInitialEmail(validInitialRole));
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('student.ljp@gmail.com');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   
@@ -91,102 +102,45 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
   const [registeredUserCard, setRegisteredUserCard] = useState(null);
   const [faceSignInError, setFaceSignInError] = useState('');
 
-  // Status & Modal States
+  // Status, Password Reset & Recovery States
   const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
-  const [isFirebaseSetupModalOpen, setIsFirebaseSetupModalOpen] = useState(false);
-  const [isUnauthorizedDomain, setIsUnauthorizedDomain] = useState(false);
-  const [copiedDomain, setCopiedDomain] = useState(false);
-  const [copiedEnv, setCopiedEnv] = useState(false);
-  const [runtimeApiKey, setRuntimeApiKey] = useState(() => getFirebaseConfig().apiKey);
-  const [runtimeAuthDomain, setRuntimeAuthDomain] = useState(() => getFirebaseConfig().authDomain);
-  const [runtimeProjectId, setRuntimeProjectId] = useState(() => getFirebaseConfig().projectId);
-  const [runtimeSaveSuccess, setRuntimeSaveSuccess] = useState(false);
-
-  // Campus User Roles (Student & Faculty only)
-  const campusRoles = [
-    { key: 'STUDENT', label: 'Student', email: 'student.ljp@gmail.com', icon: GraduationCap },
-    { key: 'FACULTY', label: 'Faculty', email: 'faculty.ljp@gmail.com', icon: Users }
-  ];
-
-  // Pre-configured Google Accounts for Instant Demo Selection with Particular Students
-  const googleAccounts = [
-    {
-      name: "Shah Dhairya",
-      email: "student.ljp@gmail.com",
-      role: "STUDENT",
-      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80",
-      detail: "GTU Student • 21IT042 (83.2% Attendance)"
-    },
-    {
-      name: "Aarav Shah",
-      email: "aarav.shah.ljp@gmail.com",
-      role: "STUDENT",
-      avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80",
-      detail: "GTU Student • 21IT001 (88.0% Attendance)"
-    },
-    {
-      name: "Chirag Parekh",
-      email: "chirag.parekh.ljp@gmail.com",
-      role: "STUDENT",
-      avatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=100&auto=format&fit=crop&q=80",
-      detail: "GTU Student • 21IT003 (64.0% Warning)"
-    },
-    {
-      name: "Diya Joshi",
-      email: "diya.joshi.ljp@gmail.com",
-      role: "STUDENT",
-      avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100&auto=format&fit=crop&q=80",
-      detail: "GTU Student • 21IT005 (95.0% Attendance)"
-    },
-    {
-      name: "Prof. Rajesh Sharma",
-      email: "faculty.ljp@gmail.com",
-      role: "FACULTY",
-      avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&auto=format&fit=crop&q=80",
-      detail: "Associate Professor & HOD IT"
-    }
-  ];
-
-  const handleRoleSelect = (roleKey, roleEmail) => {
-    setSelectedRole(roleKey);
-    if (authMode === 'signin') {
-      setEmail(roleEmail);
-    }
-    setErrorMessage('');
-  };
-
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const handleModeSwitch = (newMode) => {
     setAuthMode(newMode);
     setErrorMessage('');
+    setSuccessMessage('');
     setFaceSignInError('');
     setRegisteredUserCard(null);
-    if (newMode === 'signin') {
-      const currentRoleObj = campusRoles.find(r => r.key === selectedRole) || campusRoles[0];
-      setEmail(currentRoleObj.email);
-    } else {
+    if (newMode === 'signup') {
       setSignInMethod('email');
       if (email === 'student.ljp@gmail.com' || email === 'faculty.ljp@gmail.com') {
         setEmail('');
       }
+    } else if (!email.trim()) {
+      setEmail(selectedRole === 'FACULTY' ? 'faculty.ljp@gmail.com' : 'student.ljp@gmail.com');
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMessage('');
+    setSuccessMessage('');
 
-    const trimmedIdentifier = email.trim();
-    const isRollLookup = authMode === 'signin' && selectedRole === 'STUDENT' && !trimmedIdentifier.includes('@');
+    const trimmedEmail = email.trim().toLowerCase();
+    const emailCheck = validateGoogleAccountEmail(trimmedEmail);
 
-    if (!trimmedIdentifier) {
-      setErrorMessage('Please enter your Gmail address or roll number.');
+    if (!trimmedEmail) {
+      setErrorMessage('Please enter your Google Account email address (@gmail.com).');
       return;
     }
 
-    if (!isRollLookup && !trimmedIdentifier.toLowerCase().includes('@gmail.com')) {
-      setErrorMessage('Please enter a valid @gmail.com email.');
+    if (!emailCheck.valid) {
+      setErrorMessage(emailCheck.message);
       return;
     }
 
@@ -196,14 +150,13 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
     }
 
     if (authMode === 'signup') {
-      const trimmedName = name.trim();
-      const letterCount = trimmedName.replace(/[^A-Za-z]/g, '').length;
-      if (!trimmedName) {
-        setErrorMessage('Full legal name is required.');
+      const nameCheck = validateProperName(name);
+      if (!nameCheck.valid) {
+        setErrorMessage(nameCheck.message);
         return;
       }
-      if (/\d/.test(trimmedName) || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(trimmedName) || letterCount < 3) {
-        setErrorMessage('The name is not legal. Enter a valid name using at least 3 letters and no digits.');
+      if (selectedRole === 'STUDENT' && !ALL_CLASS_ROLL_OPTIONS.includes(rollNo)) {
+        setErrorMessage('Please select a valid Class Roll No from the dropdown.');
         return;
       }
       if (selectedRole === 'STUDENT' && !/^\d{12}$/.test(enrollmentNo.trim())) {
@@ -224,119 +177,110 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
       }
 
       setIsSubmitting(true);
-      setTimeout(() => {
-        const res = signup({
-          name: name.trim(),
-          email: email.trim(),
+      try {
+        const res = await signup({
+          name: nameCheck.name,
+          email: trimmedEmail,
           password,
-          role: selectedRole,
-          rollNo: rollNo.trim() || undefined,
-          enrollmentNo: enrollmentNo.trim() || undefined,
+          rollNo: rollNo.trim(),
+          enrollmentNo: enrollmentNo.trim(),
           department,
-          designation: selectedRole === 'FACULTY' ? designation : undefined,
           facePhoto: facePhoto || null,
           faceDescriptor: faceDescriptor || null,
-          autoLogin: false,
-          rememberMe
         });
-        setIsSubmitting(false);
-        if (res?.success && res.user) {
+        if (!res?.success) {
+          setErrorMessage(res?.message || 'Could not create account.');
+          return;
+        }
+        if (res.requiresEmailConfirmation) {
+          setSuccessMessage(res.message);
+          setAuthMode('signin');
+          return;
+        }
+        if (res.user) {
           setRegisteredUserCard(res.user);
         } else if (onLoginSuccess) {
           onLoginSuccess();
         }
-      }, 400);
-
-    } else {
-      // Sign In
-      setIsSubmitting(true);
-      setTimeout(() => {
-        const inputEmail = email.trim().toLowerCase();
-        const targetRole = inputEmail.includes('admin')
-          ? 'ADMIN'
-          : inputEmail === 'parent.ljp@gmail.com'
-            ? 'PARENT'
-            : inputEmail === 'librarian.ljp@gmail.com'
-              ? 'LIBRARIAN'
-              : selectedRole;
-        login(email.trim(), password, targetRole, rememberMe);
+      } finally {
         setIsSubmitting(false);
+      }
+    } else {
+      // Sign In via Supabase Auth (never auto-creates account on error)
+      setIsSubmitting(true);
+      try {
+        const res = await login(trimmedEmail, password);
+        if (!res?.success) {
+          setErrorMessage(res?.message || 'Invalid email or password.');
+          return;
+        }
         if (onLoginSuccess) {
           onLoginSuccess();
         }
-      }, 350);
-    }
-  };
-
-  const handleSelectGoogleAccount = (acc) => {
-    setIsSubmitting(true);
-    setIsGoogleModalOpen(false);
-    setTimeout(() => {
-      loginWithGoogle(acc.email, acc.role, acc.name, acc.avatar, rememberMe);
-      setIsSubmitting(false);
-      if (onLoginSuccess) {
-        onLoginSuccess();
+      } finally {
+        setIsSubmitting(false);
       }
-    }, 400);
+    }
   };
 
   const handleGoogleSignInClick = async () => {
     setErrorMessage('');
-    setIsUnauthorizedDomain(false);
-    
-    // Check if Firebase is configured either via .env or runtime localStorage
-    if (!isFirebaseConfigured()) {
-      setIsFirebaseSetupModalOpen(true);
-      return;
-    }
-
+    setSuccessMessage('');
+    setIsSubmitting(true);
     try {
-      setIsSubmitting(true);
-      const googleUser = await signInWithGoogleDirect();
-      if (googleUser && googleUser.email) {
-        loginWithGoogle(googleUser.email, selectedRole, googleUser.name, googleUser.photoURL, rememberMe);
-        if (onLoginSuccess) {
-          onLoginSuccess();
-        }
-      }
-    } catch (err) {
-      console.error("Firebase Google Auth error:", err);
-      if (err.code === 'auth/popup-closed-by-user') {
-        setErrorMessage('Google Sign-In popup was closed before completing.');
-      } else if (err.code === 'auth/popup-blocked') {
-        setErrorMessage('Popup blocked by browser. Please allow popups for localhost.');
-      } else if (err.code === 'auth/configuration-not-found' || err.code === 'auth/invalid-api-key' || err.message === 'FIREBASE_NOT_CONFIGURED') {
-        setIsFirebaseSetupModalOpen(true);
-      } else if (err.code === 'auth/unauthorized-domain') {
-        setIsUnauthorizedDomain(true);
-        const currentDomain = typeof window !== 'undefined' ? window.location.hostname : 'rococo-entremet-715771.netlify.app';
-        setErrorMessage(`Firebase Error (auth/unauthorized-domain): '${currentDomain}' is not in Firebase's Authorized Domains.`);
-      } else {
-        setErrorMessage(err.message || 'Failed to authenticate with Google.');
+      const res = await loginWithGoogle();
+      if (!res?.success) {
+        setErrorMessage(res?.message || 'Failed to start Google Sign-In.');
       }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleSaveRuntimeFirebase = (e) => {
+  const handleForgotPasswordSubmit = async (e) => {
     e.preventDefault();
-    if (!runtimeApiKey.trim() || !runtimeAuthDomain.trim()) {
-      alert("Please provide at least the Firebase API Key and Auth Domain.");
+    setErrorMessage('');
+    setSuccessMessage('');
+    setIsSubmitting(true);
+    try {
+      const res = await resetPassword(forgotEmail);
+      if (!res?.success) {
+        setErrorMessage(res?.message || 'Failed to send reset link.');
+        return;
+      }
+      setSuccessMessage(res.message);
+      setIsForgotModalOpen(false);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handlePasswordRecoverySubmit = async (e) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+    if (newPassword.length < 6) {
+      setErrorMessage('New password must be at least 6 characters.');
       return;
     }
-    saveFirebaseRuntimeConfig({
-      apiKey: runtimeApiKey.trim(),
-      authDomain: runtimeAuthDomain.trim(),
-      projectId: runtimeProjectId.trim() || runtimeAuthDomain.trim().replace('.firebaseapp.com', '')
-    });
-    setRuntimeSaveSuccess(true);
-    setTimeout(() => {
-      setRuntimeSaveSuccess(false);
-      setIsFirebaseSetupModalOpen(false);
-      // Automatically trigger real Google Sign-In with new credentials
-      handleGoogleSignInClick();
-    }, 1200);
+    if (newPassword !== confirmNewPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await updatePassword(newPassword);
+      if (!res?.success) {
+        setErrorMessage(res?.message || 'Could not update password.');
+        return;
+      }
+      setSuccessMessage(res.message);
+      setNewPassword('');
+      setConfirmNewPassword('');
+      if (onLoginSuccess) onLoginSuccess();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -612,91 +556,101 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
             </div>
           </div>
 
-          {/* Clean Segmented Role Pills for Campus Users (Student & Faculty only) */}
-          <div className="mb-4">
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              Select Campus Role:
-            </label>
-            <div className="grid grid-cols-2 p-1 bg-slate-950/80 rounded-2xl border border-slate-800/70 text-xs font-semibold">
-              {campusRoles.map((r) => {
-                const isSelected = selectedRole === r.key;
-                const Icon = r.icon;
-                return (
-                  <button
-                    key={r.key}
-                    type="button"
-                    onClick={() => handleRoleSelect(r.key, r.email)}
-                    className={`py-2 rounded-xl transition-all capitalize cursor-pointer flex items-center justify-center gap-2 ${
-                      isSelected
-                        ? 'bg-indigo-600 text-white shadow-sm font-bold'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{r.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Error Banner & Domain Authorization Guidance */}
-          {errorMessage && (
-            <div className="mb-4 space-y-2">
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2 animate-in fade-in">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                <span>{errorMessage}</span>
+          {/* Password Recovery Mode (after clicking reset link in email) */}
+          {isPasswordRecovery && (
+            <form onSubmit={handlePasswordRecoverySubmit} className="space-y-4 mb-4 text-left animate-in fade-in">
+              <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-indigo-200">
+                Enter your new password below to complete account recovery.
               </div>
-
-              {isUnauthorizedDomain && (
-                <div className="p-3.5 rounded-xl bg-indigo-950/60 border border-indigo-500/40 text-xs text-slate-200 space-y-2.5 animate-in fade-in">
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold text-slate-100">How to fix in 1 minute:</p>
-                      <ol className="list-decimal list-inside text-[11px] text-slate-300 space-y-1 mt-1">
-                        <li>Go to <strong>Firebase Console &gt; Authentication &gt; Settings &gt; Authorized Domains</strong></li>
-                        <li>Click <strong>Add domain</strong> and paste your Netlify domain.</li>
-                      </ol>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-indigo-900/50">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const domain = typeof window !== 'undefined' ? window.location.hostname : 'rococo-entremet-715771.netlify.app';
-                        navigator.clipboard.writeText(domain);
-                        setCopiedDomain(true);
-                        setTimeout(() => setCopiedDomain(false), 2000);
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-200 border border-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      {copiedDomain ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-slate-400" />}
-                      <span>{copiedDomain ? 'Domain Copied!' : 'Copy Domain'}</span>
-                    </button>
-
-                    <a
-                      href={`https://console.firebase.google.com/u/0/project/${runtimeProjectId || 'smart-attendence-system-b8fe5'}/authentication/settings`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[11px] font-medium text-white flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      <span>Open Firebase Console</span>
-                    </a>
-
-                    <button
-                      type="button"
-                      onClick={() => setIsGoogleModalOpen(true)}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ml-auto"
-                    >
-                      <User className="w-3 h-3" />
-                      <span>Use Demo Google Login</span>
-                    </button>
-                  </div>
+              {errorMessage && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                  {errorMessage}
                 </div>
               )}
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">New Password</label>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                  required
+                  className="w-full bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">Confirm New Password</label>
+                <input
+                  type="password"
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Repeat new password"
+                  required
+                  className="w-full bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:outline-none font-mono"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 cursor-pointer disabled:opacity-50"
+              >
+                {isSubmitting ? 'Updating...' : 'Update Password'}
+              </button>
+            </form>
+          )}
+
+          {/* Select Campus Role (Student | Faculty — actual role is enforced by Supabase profiles) */}
+          {!isPasswordRecovery && !registeredUserCard && (
+            <div className="mb-4">
+              <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                Select Campus Role:
+              </label>
+              <div className="grid grid-cols-2 p-1 bg-slate-950/80 rounded-2xl border border-slate-800/70 text-xs font-semibold">
+                {[
+                  { key: 'STUDENT', label: 'Student', email: 'student.ljp@gmail.com', icon: GraduationCap },
+                  { key: 'FACULTY', label: 'Faculty', email: 'faculty.ljp@gmail.com', icon: Users }
+                ].map((r) => {
+                  const isSelected = selectedRole === r.key;
+                  const Icon = r.icon;
+                  return (
+                    <button
+                      key={r.key}
+                      type="button"
+                      onClick={() => {
+                        setSelectedRole(r.key);
+                        if (authMode === 'signin' && (!email.trim() || email === 'student.ljp@gmail.com' || email === 'faculty.ljp@gmail.com')) {
+                          setEmail(r.email);
+                        }
+                        setErrorMessage('');
+                      }}
+                      className={`py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                        isSelected
+                          ? 'bg-indigo-600 text-white shadow-sm font-bold'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{r.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Success Banner */}
+          {successMessage && (
+            <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2 animate-in fade-in">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>{successMessage}</span>
+            </div>
+          )}
+
+          {/* Error Banner */}
+          {errorMessage && (
+            <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2 animate-in fade-in">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+              <span>{errorMessage}</span>
             </div>
           )}
 
@@ -706,30 +660,55 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
           <form onSubmit={handleSubmit} className="space-y-3.5 text-left">
             
             {/* SIGN UP ONLY: Full Name */}
-            {authMode === 'signup' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Full Legal Name
-                </label>
-                <div className="relative group">
-                  <User className="w-4 h-4 text-slate-400 group-focus-within:text-indigo-400 absolute left-3.5 top-3 transition-colors" />
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Shah Dhairya"
-                    minLength={3}
-                    required
-                    className="w-full bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 rounded-xl pl-10 pr-4 py-2 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all font-sans"
-                  />
+            {authMode === 'signup' && (() => {
+              const nameCheck = validateProperName(name);
+              const showNameCheck = name.trim().length > 0;
+              return (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-medium text-slate-300">
+                      Full Legal Name
+                    </label>
+                    {showNameCheck && nameCheck.valid && (
+                      <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Valid Name</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative group">
+                    <User className="w-4 h-4 text-slate-400 group-focus-within:text-indigo-400 absolute left-3.5 top-3 transition-colors" />
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Shah Dhairya"
+                      minLength={3}
+                      required
+                      className={`w-full bg-slate-950/70 border rounded-xl pl-10 pr-10 py-2 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 transition-all font-sans ${
+                        showNameCheck && !nameCheck.valid
+                          ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500'
+                          : showNameCheck && nameCheck.valid
+                            ? 'border-emerald-500/80 focus:border-emerald-500 focus:ring-emerald-500'
+                            : 'border-slate-700/80 focus:border-indigo-500 focus:ring-indigo-500'
+                      }`}
+                    />
+                    {showNameCheck && nameCheck.valid && (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 absolute right-3.5 top-3" />
+                    )}
+                    {showNameCheck && !nameCheck.valid && (
+                      <AlertCircle className="w-4 h-4 text-rose-400 absolute right-3.5 top-3" />
+                    )}
+                  </div>
+                  {showNameCheck && !nameCheck.valid && (
+                    <p className="text-[11px] text-rose-400 mt-1 flex items-start gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{nameCheck.message}</span>
+                    </p>
+                  )}
                 </div>
-                {name.trim().length > 0 && (/\d/.test(name) || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(name.trim()) || name.trim().replace(/[^A-Za-z]/g, '').length < 3) && (
-                  <p className="text-[10px] text-rose-400 mt-1 font-medium">
-                    Name is not legal: use at least 3 letters and no digits.
-                  </p>
-                )}
-              </div>
-            )}
+              );
+            })()}
 
             {/* SIGN UP ONLY: Student Specific Fields */}
             {authMode === 'signup' && selectedRole === 'STUDENT' && (
@@ -739,14 +718,31 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
                     Class Roll No
                   </label>
                   <div className="relative group">
-                    <Hash className="w-3.5 h-3.5 text-slate-400 group-focus-within:text-indigo-400 absolute left-3 top-3 transition-colors" />
-                    <input
-                      type="text"
+                    <Hash className="w-3.5 h-3.5 text-slate-400 group-focus-within:text-indigo-400 absolute left-3 top-3 transition-colors pointer-events-none" />
+                    <select
                       value={rollNo}
-                      onChange={(e) => setRollNo(e.target.value)}
-                      placeholder="21IT042"
-                      className="w-full bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 rounded-xl pl-8 pr-3 py-2 text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
-                    />
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setRollNo(val);
+                        const matchedGroup = CLASS_ROLL_GROUPS.find((g) => g.options.includes(val));
+                        if (matchedGroup?.department) {
+                          setDepartment(matchedGroup.department);
+                        }
+                      }}
+                      required
+                      className="w-full bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 rounded-xl pl-8 pr-3 py-2 text-base sm:text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
+                    >
+                      <option value="">Select Class (e.g. IT 5-A)</option>
+                      {CLASS_ROLL_GROUPS.map((group) => (
+                        <optgroup key={group.branch} label={group.label} className="bg-slate-900 text-slate-200">
+                          {group.options.map((opt) => (
+                            <option key={opt} value={opt} className="bg-slate-950 text-white">
+                              {opt}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
@@ -799,23 +795,63 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
               </div>
             )}
 
-            {/* Email Address or Roll Number */}
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {selectedRole === 'STUDENT' ? 'Institutional Email or Student Roll Number' : 'Gmail Address'}
-              </label>
-              <div className="relative group">
-                <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-indigo-400 absolute left-3.5 top-3 transition-colors" />
-                <input
-                  type="text"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={selectedRole === 'STUDENT' ? 'e.g. 21IT042 or student.ljp@gmail.com' : 'name@gmail.com'}
-                  required
-                  className="w-full bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 rounded-xl pl-10 pr-4 py-2 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-all font-mono"
-                />
-              </div>
-            </div>
+            {/* Email Address */}
+            {(() => {
+              const emailCheck = validateGoogleAccountEmail(email);
+              const showValidation = email.trim().length > 0;
+              return (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-medium text-slate-300">
+                      {authMode === 'signin' && selectedRole === 'STUDENT'
+                        ? 'Institutional Email or Student Roll Number'
+                        : 'Gmail Address'}
+                    </label>
+                    {showValidation && emailCheck.valid && (
+                      <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Valid Google ID</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative group">
+                    <Mail className="w-4 h-4 text-slate-400 group-focus-within:text-indigo-400 absolute left-3.5 top-3 transition-colors" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={
+                        authMode === 'signup'
+                          ? 'name@gmail.com'
+                          : selectedRole === 'FACULTY'
+                            ? 'faculty.ljp@gmail.com'
+                            : 'student.ljp@gmail.com'
+                      }
+                      required
+                      className={`w-full bg-slate-950/70 border rounded-xl pl-10 pr-10 py-2 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 transition-all font-mono ${
+                        showValidation && !emailCheck.valid
+                          ? 'border-rose-500/80 focus:border-rose-500 focus:ring-rose-500'
+                          : showValidation && emailCheck.valid
+                            ? 'border-emerald-500/80 focus:border-emerald-500 focus:ring-emerald-500'
+                            : 'border-slate-700/80 focus:border-indigo-500 focus:ring-indigo-500'
+                      }`}
+                    />
+                    {showValidation && emailCheck.valid && (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 absolute right-3.5 top-3" />
+                    )}
+                    {showValidation && !emailCheck.valid && (
+                      <AlertCircle className="w-4 h-4 text-rose-400 absolute right-3.5 top-3" />
+                    )}
+                  </div>
+                  {showValidation && !emailCheck.valid && emailCheck.message && (
+                    <p className="text-[11px] text-rose-400 mt-1.5 flex items-start gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{emailCheck.message}</span>
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Password */}
             <div>
@@ -824,13 +860,18 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
                   Password
                 </label>
                 {authMode === 'signin' && (
-                  <a 
-                    href="#forgot" 
-                    onClick={(e) => { e.preventDefault(); alert("A reset code was sent to your registered @gmail.com address."); }} 
-                    className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotEmail(email || '');
+                      setErrorMessage('');
+                      setSuccessMessage('');
+                      setIsForgotModalOpen(true);
+                    }}
+                    className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors cursor-pointer"
                   >
                     Forgot?
-                  </a>
+                  </button>
                 )}
               </div>
               <div className="relative group">
@@ -983,7 +1024,14 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
             {/* Submit Button */}
             <button
               type="submit"
-              disabled={isSubmitting || (authMode === 'signup' && (!facePhoto || !faceDescriptor))}
+              disabled={
+                isSubmitting ||
+                (authMode === 'signup' &&
+                  (!facePhoto ||
+                    !faceDescriptor ||
+                    !validateProperName(name).valid ||
+                    !validateGoogleAccountEmail(email).valid))
+              }
               className="w-full py-2.5 px-4 rounded-xl font-bold text-sm shadow-lg transition-all flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99] bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-600/30"
             >
               {isSubmitting ? (
@@ -1056,7 +1104,6 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
                 <button
                   type="button"
                   onClick={() => {
-                    login(registeredUserCard.email, password || 'password123', registeredUserCard.role, rememberMe);
                     setRegisteredUserCard(null);
                     if (onLoginSuccess) onLoginSuccess();
                   }}
@@ -1088,223 +1135,51 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
       </TiltCard3D>
 
       {/* ========================================================
-          FIREBASE CONFIGURATION & GOOGLE OAUTH MODAL
+          FORGOT PASSWORD MODAL (Supabase Auth Reset)
       ======================================================== */}
-      {isFirebaseSetupModalOpen && (
+      {isForgotModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-slate-900 text-slate-100 rounded-3xl p-5 sm:p-7 max-w-[480px] w-full max-h-[90dvh] overflow-y-auto shadow-2xl border border-slate-700/80 relative animate-in zoom-in-95 duration-200">
-            
-            {/* Close Button */}
+          <div className="bg-slate-900 text-slate-100 rounded-3xl p-5 sm:p-7 max-w-[420px] w-full shadow-2xl border border-slate-700/80 relative animate-in zoom-in-95 duration-200">
             <button
-              onClick={() => setIsFirebaseSetupModalOpen(false)}
+              type="button"
+              onClick={() => setIsForgotModalOpen(false)}
               className="absolute top-5 right-5 p-1.5 rounded-full hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
 
-            {/* Header */}
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 p-0.5 flex items-center justify-center shadow-lg shadow-amber-500/20 text-white shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 shrink-0">
                 <Key className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">
-                  Connect Google Firebase
-                </h3>
-                <p className="text-xs text-slate-400">
-                  Enable real Google Sign-In with your own Gmail ID
-                </p>
+                <h3 className="text-base font-bold text-white">Reset Password</h3>
+                <p className="text-xs text-slate-400">We will send a recovery link to your email</p>
               </div>
             </div>
 
-            {/* Info Notice */}
-            <div className="mb-4 p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-300 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-indigo-400" />
-              <span>
-                To allow users to sign in with their real Google account popup, provide your Firebase Web App credentials below or in <code className="text-white bg-slate-800 px-1 py-0.5 rounded font-mono">.env</code>.
-              </span>
-            </div>
-
-            {/* Quick Setup Form */}
-            <form onSubmit={handleSaveRuntimeFirebase} className="space-y-3 mb-4 text-xs">
+            <form onSubmit={handleForgotPasswordSubmit} className="space-y-3 text-left">
               <div>
-                <label className="block text-slate-300 font-medium mb-1">
-                  Firebase API Key (apiKey)
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Registered Email Address
                 </label>
                 <input
-                  type="text"
-                  value={runtimeApiKey}
-                  onChange={(e) => setRuntimeApiKey(e.target.value)}
-                  placeholder="AIzaSy..."
+                  type="email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="student.ljp@gmail.com"
                   required
-                  className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 font-mono focus:border-indigo-500 focus:outline-none"
+                  className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 font-mono focus:border-indigo-500 focus:outline-none"
                 />
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-slate-300 font-medium mb-1">
-                    Auth Domain
-                  </label>
-                  <input
-                    type="text"
-                    value={runtimeAuthDomain}
-                    onChange={(e) => setRuntimeAuthDomain(e.target.value)}
-                    placeholder="my-project.firebaseapp.com"
-                    required
-                    className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 font-mono focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-300 font-medium mb-1">
-                    Project ID
-                  </label>
-                  <input
-                    type="text"
-                    value={runtimeProjectId}
-                    onChange={(e) => setRuntimeProjectId(e.target.value)}
-                    placeholder="my-project-id"
-                    className="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 font-mono focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
               <button
                 type="submit"
-                className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-500 text-white transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-indigo-600/25 active:scale-[0.99]"
+                disabled={isSubmitting}
+                className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 cursor-pointer disabled:opacity-50"
               >
-                {runtimeSaveSuccess ? (
-                  <>
-                    <Check className="w-4 h-4 text-emerald-300" />
-                    <span>Saved! Launching Google Popup...</span>
-                  </>
-                ) : (
-                  <>
-                    <Key className="w-3.5 h-3.5" />
-                    <span>Save & Sign in with Google</span>
-                  </>
-                )}
+                {isSubmitting ? 'Sending...' : 'Send Password Reset Link'}
               </button>
             </form>
-
-            {/* Copy .env Helper */}
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2 text-[11px]">
-              <button
-                type="button"
-                onClick={() => {
-                  const envText = `VITE_FIREBASE_API_KEY=${runtimeApiKey || 'your-api-key'}\nVITE_FIREBASE_AUTH_DOMAIN=${runtimeAuthDomain || 'your-project.firebaseapp.com'}\nVITE_FIREBASE_PROJECT_ID=${runtimeProjectId || 'your-project'}`;
-                  navigator.clipboard.writeText(envText);
-                  setCopiedEnv(true);
-                  setTimeout(() => setCopiedEnv(false), 2000);
-                }}
-                className="text-slate-400 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                {copiedEnv ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                <span>{copiedEnv ? 'Copied to clipboard' : 'Copy .env snippet'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFirebaseSetupModalOpen(false);
-                  setIsGoogleModalOpen(true);
-                }}
-                className="text-indigo-400 hover:text-indigo-300 font-medium underline cursor-pointer"
-              >
-                Or use demo account
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================
-          GOOGLE OAUTH ACCOUNT SELECTION MODAL
-      ======================================================== */}
-      {isGoogleModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white text-slate-900 rounded-3xl p-5 sm:p-7 max-w-[420px] w-full max-h-[90dvh] overflow-y-auto shadow-2xl border border-slate-200 relative animate-in zoom-in-95 duration-200">
-            
-            {/* Close Button */}
-            <button
-              onClick={() => setIsGoogleModalOpen(false)}
-              className="absolute top-5 right-5 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            {/* Google Brand Header */}
-            <div className="text-center space-y-2 mb-5">
-              <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-slate-100 shadow-sm mx-auto">
-                <svg className="w-5 h-5" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                </svg>
-              </div>
-              <h3 className="text-base font-bold text-slate-900">
-                Choose an institutional Google Account
-              </h3>
-              <p className="text-xs text-slate-500">
-                to continue to <span className="font-semibold text-slate-800">LJ Polytechnic Attendance Hub</span>
-              </p>
-            </div>
-
-            {/* List of Accounts */}
-            <div className="space-y-2 mb-4">
-              {googleAccounts.map((acc) => (
-                <button
-                  key={acc.email}
-                  onClick={() => handleSelectGoogleAccount(acc)}
-                  className="w-full p-3 rounded-2xl border border-slate-200 hover:border-indigo-500/60 hover:bg-indigo-50/40 text-left transition-all flex items-center gap-3 group cursor-pointer"
-                >
-                  <UserAvatar
-                    user={acc}
-                    size="sm"
-                    ring={false}
-                  />
-                  <div className="min-w-0 flex-1 text-xs">
-                    <p className="font-bold text-slate-900 truncate group-hover:text-indigo-600 transition-colors">
-                      {acc.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500 font-mono truncate">{acc.email}</p>
-                    <span className="text-[10px] text-slate-400 block mt-0.5">{acc.detail}</span>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-600 group-hover:bg-indigo-100 group-hover:text-indigo-700 shrink-0">
-                    {acc.role}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            {/* Use Another Google Account option */}
-            <button
-              onClick={() => {
-                const customEmail = prompt("Enter your institutional @gmail.com address:");
-                if (customEmail && customEmail.includes("@gmail.com")) {
-                  handleSelectGoogleAccount({
-                    name: customEmail.split("@")[0].toUpperCase(),
-                    email: customEmail,
-                    role: selectedRole,
-                    avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80",
-                    detail: `${selectedRole} Account`
-                  });
-                } else if (customEmail) {
-                  alert("Please provide a valid @gmail.com email address.");
-                }
-              }}
-              className="w-full py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-indigo-400 hover:bg-slate-50 text-xs font-semibold text-slate-600 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>Use another Google Account</span>
-            </button>
-
-            <div className="mt-4 pt-3 border-t border-slate-100 text-center text-[10px] text-slate-400">
-              Secured with Google OpenID Connect • GTU Academic SSO
-            </div>
-
           </div>
         </div>
       )}

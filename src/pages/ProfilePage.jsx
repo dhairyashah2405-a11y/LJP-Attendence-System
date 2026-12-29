@@ -40,7 +40,17 @@ const PRESET_AVATARS = [
 ];
 
 export const ProfilePage = ({ setCurrentPath }) => {
-  const { currentUser, updateUserProfile, logout, faceProfiles } = useApp();
+  const {
+    currentUser,
+    updateUserProfile,
+    saveFaceConsentAndData,
+    deleteFaceData,
+    uploadProfilePhoto,
+    logout,
+    faceProfiles
+  } = useApp();
+  const [faceConsent, setFaceConsent] = useState(Boolean(currentUser?.faceRegistered));
+  const [faceActionStatus, setFaceActionStatus] = useState('');
   
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'edit'
   const [formData, setFormData] = useState({
@@ -121,14 +131,31 @@ export const ProfilePage = ({ setCurrentPath }) => {
     setUploadError('');
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (pendingFaceDescriptor && !faceConsent) {
+      setUploadError('Please check the biometric consent box before saving face data.');
+      return;
+    }
+
+    if (formData.avatar && formData.avatar.startsWith('data:')) {
+      await uploadProfilePhoto(formData.avatar);
+    }
+
+    if (pendingFaceDescriptor && faceConsent) {
+      await saveFaceConsentAndData({
+        consentGiven: faceConsent,
+        imageDataUrl: formData.avatar,
+        descriptor: pendingFaceDescriptor,
+      });
+    }
+
     updateUserProfile({
       name: formData.name.trim() || currentUser.name,
       phone: formData.phone.trim(),
       parentEmail: formData.parentEmail.trim(),
       avatar: formData.avatar,
-      ...(pendingFaceDescriptor
+      ...(pendingFaceDescriptor && faceConsent
         ? {
             faceDescriptor: pendingFaceDescriptor,
             faceRegistered: true,
@@ -379,16 +406,45 @@ export const ProfilePage = ({ setCurrentPath }) => {
               </div>
             </div>
 
-            <div className="pt-2 flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => setCurrentPath('face-attendance')}
-                className="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1.5 hover:underline cursor-pointer"
-              >
-                <ScanFace className="w-4 h-4" />
-                <span>Test Live Facial Verification Camera</span>
-              </button>
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={faceConsent}
+                  onChange={(e) => setFaceConsent(e.target.checked)}
+                  className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span>I consent to storing my encrypted face biometric data</span>
+              </label>
+
+              <div className="flex items-center gap-3 ml-auto">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await deleteFaceData();
+                    if (res?.success) {
+                      setFaceConsent(false);
+                      setPendingFaceDescriptor(null);
+                      setFaceActionStatus('Face biometric data deleted.');
+                    }
+                  }}
+                  className="text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
+                >
+                  Delete Face Data
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCurrentPath('face-attendance')}
+                  className="text-xs font-bold text-indigo-600 hover:text-indigo-700 flex items-center gap-1.5 hover:underline cursor-pointer"
+                >
+                  <ScanFace className="w-4 h-4" />
+                  <span>Test Live Facial Verification Camera</span>
+                </button>
+              </div>
             </div>
+            {faceActionStatus && (
+              <p className="text-[11px] text-emerald-600 font-semibold">{faceActionStatus}</p>
+            )}
           </div>
 
           {/* Personal Sign-In QR Pass */}

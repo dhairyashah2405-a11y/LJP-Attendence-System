@@ -1,0 +1,13 @@
+id,roll_no,enrollment_no,name,department,semester,email,parent_email,parent_phone,status,attendance_rate
+std_1,21IT001,210410116001,Aarav Shah,Information Technology,Sem 5,aarav.shah.ljp@gmail.com,parent.aarav@gmail.com,+91 98251 10001,PRESENT,88.0
+std_2,21IT002,210410116002,Bhavya Trivedi,Information Technology,Sem 5,bhavya.trivedi.ljp@gmail.com,parent.bhavya@gmail.com,+91 98251 10002,PRESENT,92.0
+std_3,21IT003,210410116003,Chirag Parekh,Information Technology,Sem 5,chirag.parekh.ljp@gmail.com,parent.chirag@gmail.com,+91 98251 10003,ABSENT,64.0
+std_4,21IT004,210410116042,Shah Dhairya,Information Technology,Sem 5,student.ljp@gmail.com,parent.ljp@gmail.com,+91 98765 43210,PRESENT,83.2
+std_5,21IT005,210410116005,Diya Joshi,Information Technology,Sem 5,diya.joshi.ljp@gmail.com,parent.diya@gmail.com,+91 98251 10005,PRESENT,95.0
+std_6,21IT006,210410116006,Eshaan Desai,Computer Engineering,Sem 5,eshaan.desai.ljp@gmail.com,parent.eshaan@gmail.com,+91 98251 10006,LATE,76.0
+std_7,21IT007,210410116007,Falguni Dave,Computer Engineering,Sem 5,falguni.dave.ljp@gmail.com,parent.falguni@gmail.com,+91 98251 10007,PRESENT,89.0
+std_8,21IT008,210410116008,Gautam Mehta,Mechanical Engineering,Sem 5,gautam.mehta.ljp@gmail.com,parent.gautam@gmail.com,+91 98251 10008,EXCUSED,71.0
+std_9,21IT009,210410116009,Harshil Vora,Civil Engineering,Sem 5,harshil.vora.ljp@gmail.com,parent.harshil@gmail.com,+91 98251 10009,PRESENT,84.0
+std_10,21IT010,210410116010,Isha Raval,Electrical Engineering,Sem 5,isha.raval.ljp@gmail.com,parent.isha@gmail.com,+91 98251 10010,PRESENT,91.0
+std_11,21IT011,210410116011,Jay Solanki,Information Technology,Sem 5,jay.solanki.ljp@gmail.com,parent.jay@gmail.com,+91 98251 10011,ABSENT,68.0
+std_12,21IT012,210410116012,Kavya Panchal,Computer Engineering,Sem 5,kavya.panchal.ljp@gmail.com,parent.kavya@gmail.com,+91 98251 10012,PRESENT,86.0

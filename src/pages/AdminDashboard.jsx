@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { supabase } from '../lib/supabase';
 import { 
   Building2, 
   Users, 
@@ -41,6 +42,9 @@ import {
   AlertCircle
 } from 'lucide-react';
 import {
+  validateLegalName,
+  validateEmailAddress,
+  validatePhoneNumber,
   validateStudentForm,
   validateFacultyForm,
   validateSubjectForm,
@@ -76,11 +80,13 @@ export const AdminDashboard = ({ setCurrentPath }) => {
     publishAnnouncement,
     deleteAnnouncement,
     updateAdminSettings,
+    refreshData,
     reviewLeave,
     faceProfiles,
     enrollFaceProfile,
     systemActivities,
     faceFailureLogs,
+    loginActivity = [],
     schedule = [],
     addScheduleSlot,
     updateScheduleSlot,
@@ -197,6 +203,39 @@ export const AdminDashboard = ({ setCurrentPath }) => {
 
   const [formErrors, setFormErrors] = useState({});
   const [settingsSavedMsg, setSettingsSavedMsg] = useState('');
+
+  // Admin-managed User Profiles & Role Assignment
+  const [userProfiles, setUserProfiles] = useState([]);
+  const [roleUpdateMsg, setRoleUpdateMsg] = useState('');
+
+  const loadUserProfiles = async () => {
+    if (!supabase) return;
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, email, name, role, department, roll_no, created_at')
+      .order('created_at', { ascending: false });
+    if (!error && data) setUserProfiles(data);
+  };
+
+  useEffect(() => {
+    loadUserProfiles();
+  }, []);
+
+  const handleRoleChange = async (profileId, nextRole) => {
+    if (!supabase) return;
+    setRoleUpdateMsg('');
+    const { error } = await supabase
+      .from('profiles')
+      .update({ role: nextRole })
+      .eq('id', profileId);
+    if (error) {
+      setRoleUpdateMsg(`Error: ${error.message}`);
+      return;
+    }
+    setRoleUpdateMsg(`Role updated to ${nextRole}.`);
+    loadUserProfiles();
+    refreshData?.();
+  };
 
   const setFormError = (key, message) =>
     setFormErrors(prev => ({ ...prev, [key]: message }));
@@ -1838,6 +1877,50 @@ export const AdminDashboard = ({ setCurrentPath }) => {
             </form>
           </div>
 
+          {/* Registered Accounts & Role Assignment */}
+          <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Registered Accounts & Role Assignment</h2>
+                <p className="text-xs text-slate-500">All users saved in Supabase • Assign STUDENT, FACULTY, PARENT, LIBRARIAN, or ADMIN</p>
+              </div>
+              <button
+                type="button"
+                onClick={loadUserProfiles}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer"
+              >
+                Refresh
+              </button>
+            </div>
+            {roleUpdateMsg && (
+              <p className="text-[11px] font-semibold text-indigo-600">{roleUpdateMsg}</p>
+            )}
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {userProfiles.map((u) => (
+                <div key={u.id} className="p-2.5 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 truncate">{u.name || 'User'}</p>
+                    <p className="text-[11px] text-slate-500 font-mono truncate">{u.email}</p>
+                  </div>
+                  <select
+                    value={u.role}
+                    onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-800 cursor-pointer"
+                  >
+                    <option value="STUDENT">STUDENT</option>
+                    <option value="FACULTY">FACULTY</option>
+                    <option value="PARENT">PARENT</option>
+                    <option value="LIBRARIAN">LIBRARIAN</option>
+                    <option value="ADMIN">ADMIN</option>
+                  </select>
+                </div>
+              ))}
+              {userProfiles.length === 0 && (
+                <p className="text-xs text-slate-400">No user profiles found.</p>
+              )}
+            </div>
+          </div>
+
           {/* Announcements Publisher */}
           <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1882,6 +1965,50 @@ export const AdminDashboard = ({ setCurrentPath }) => {
             </div>
           </div>
 
+          {/* User Login & Logout Activity (Supabase Live) */}
+          <div className="lg:col-span-12 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">User Login & Logout Activity</h2>
+                <p className="text-xs text-slate-500">Live authentication events synced from Supabase (`login_activity`)</p>
+              </div>
+              <button
+                type="button"
+                onClick={refreshData}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer"
+              >
+                Refresh
+              </button>
+            </div>
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {loginActivity.map((act) => (
+                <div key={act.id} className="p-2.5 rounded-xl border border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 truncate">
+                      {act.name || act.email}{' '}
+                      <span className="text-[10px] font-mono font-normal text-slate-500">({act.email})</span>
+                    </p>
+                    <p className="text-[10px] text-slate-500">
+                      {act.role} • {act.auth_method} • {act.created_at ? new Date(act.created_at).toLocaleString() : ''}
+                    </p>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                    act.event_type === 'LOGOUT'
+                      ? 'bg-amber-100 text-amber-800'
+                      : act.event_type === 'SIGNUP'
+                        ? 'bg-indigo-100 text-indigo-800'
+                        : 'bg-emerald-100 text-emerald-800'
+                  }`}>
+                    {act.event_type}
+                  </span>
+                </div>
+              ))}
+              {loginActivity.length === 0 && (
+                <p className="text-xs text-slate-400">No login/logout activity recorded yet.</p>
+              )}
+            </div>
+          </div>
+
         </div>
       )}
 
@@ -1898,6 +2025,24 @@ export const AdminDashboard = ({ setCurrentPath }) => {
 
             <form onSubmit={handleAddStudentSubmit} noValidate className="space-y-3 text-xs">
               {renderFormError('addStudent')}
+              {(() => {
+                const nameLiveErr = studentForm.name.trim() ? validateLegalName(studentForm.name, 'Full Student Name') : null;
+                const rollLiveErr = studentForm.rollNo.trim() && !/^[A-Za-z0-9-]{4,12}$/.test(studentForm.rollNo.trim())
+                  ? 'Roll Number must be 4–12 letters/digits.'
+                  : null;
+                const enrollLiveErr = studentForm.enrollmentNo.length > 0 && studentForm.enrollmentNo.length !== 12
+                  ? 'Enrollment No must be exactly 12 digits.'
+                  : null;
+                const rateNum = Number(studentForm.attendanceRate);
+                const rateLiveErr = studentForm.attendanceRate !== '' && (Number.isNaN(rateNum) || rateNum < 0 || rateNum > 100)
+                  ? 'Must be 0–100%.'
+                  : null;
+                const emailLiveErr = studentForm.email.trim() ? validateEmailAddress(studentForm.email, { required: true, label: 'Student Gmail' }) : null;
+                const parentEmailLiveErr = studentForm.parentEmail.trim() ? validateEmailAddress(studentForm.parentEmail, { required: false, label: 'Parent Email' }) : null;
+                const phoneLiveErr = studentForm.parentPhone.trim() ? validatePhoneNumber(studentForm.parentPhone, { required: false, label: 'Parent Phone', exactTen: true }) : null;
+
+                return (
+                  <>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Full Student Name</label>
                 <input
@@ -1905,9 +2050,17 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   required
                   placeholder="e.g. Yashvi Sharma"
                   value={studentForm.name}
-                  onChange={(e) => setStudentForm({ ...studentForm, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  onChange={(e) => {
+                    clearFormError('addStudent');
+                    setStudentForm({ ...studentForm, name: e.target.value });
+                  }}
+                  className={`w-full px-3 py-2 rounded-xl border focus:outline-none focus:ring-2 ${
+                    nameLiveErr
+                      ? 'border-rose-400 focus:ring-rose-500/20 bg-rose-50/40'
+                      : 'border-slate-200 focus:ring-indigo-500/20'
+                  }`}
                 />
+                {nameLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{nameLiveErr}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1918,15 +2071,21 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                     required
                     placeholder="e.g. 21IT045"
                     value={studentForm.rollNo}
-                    onChange={(e) => setStudentForm({ ...studentForm, rollNo: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                    onChange={(e) => {
+                      clearFormError('addStudent');
+                      setStudentForm({ ...studentForm, rollNo: e.target.value });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border font-mono ${
+                      rollLiveErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                    }`}
                   />
+                  {rollLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{rollLiveErr}</p>}
                 </div>
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-semibold text-slate-700">Enrollment No</label>
                     <span className={`text-[10px] font-mono font-bold ${
-                      studentForm.enrollmentNo.length === 12 ? 'text-emerald-600' : 'text-slate-400'
+                      studentForm.enrollmentNo.length === 12 ? 'text-emerald-600' : enrollLiveErr ? 'text-rose-600' : 'text-slate-400'
                     }`}>
                       {studentForm.enrollmentNo.length}/12
                     </span>
@@ -1941,8 +2100,11 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                       clearFormError('addStudent');
                       setStudentForm({ ...studentForm, enrollmentNo: e.target.value.replace(/\D/g, '').slice(0, 12) });
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                    className={`w-full px-3 py-2 rounded-xl border font-mono ${
+                      enrollLiveErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                    }`}
                   />
+                  {enrollLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{enrollLiveErr}</p>}
                 </div>
               </div>
 
@@ -1968,9 +2130,15 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                     min="0"
                     max="100"
                     value={studentForm.attendanceRate}
-                    onChange={(e) => setStudentForm({ ...studentForm, attendanceRate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                    onChange={(e) => {
+                      clearFormError('addStudent');
+                      setStudentForm({ ...studentForm, attendanceRate: e.target.value });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border font-mono ${
+                      rateLiveErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                    }`}
                   />
+                  {rateLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{rateLiveErr}</p>}
                 </div>
               </div>
 
@@ -1981,9 +2149,15 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   required
                   placeholder="student.name.ljp@gmail.com"
                   value={studentForm.email}
-                  onChange={(e) => setStudentForm({ ...studentForm, email: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                  onChange={(e) => {
+                    clearFormError('addStudent');
+                    setStudentForm({ ...studentForm, email: e.target.value });
+                  }}
+                  className={`w-full px-3 py-2 rounded-xl border font-mono ${
+                    emailLiveErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                  }`}
                 />
+                {emailLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{emailLiveErr}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1993,21 +2167,45 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                     type="email"
                     placeholder="parent.name.ljp@gmail.com"
                     value={studentForm.parentEmail}
-                    onChange={(e) => setStudentForm({ ...studentForm, parentEmail: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                    onChange={(e) => {
+                      clearFormError('addStudent');
+                      setStudentForm({ ...studentForm, parentEmail: e.target.value });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border font-mono ${
+                      parentEmailLiveErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                    }`}
                   />
+                  {parentEmailLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{parentEmailLiveErr}</p>}
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Parent Phone</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-semibold text-slate-700">Parent Phone</label>
+                    <span className={`text-[10px] font-mono font-bold ${
+                      studentForm.parentPhone.length === 10 ? 'text-emerald-600' : phoneLiveErr ? 'text-rose-600' : 'text-slate-400'
+                    }`}>
+                      {studentForm.parentPhone.length}/10
+                    </span>
+                  </div>
                   <input
                     type="tel"
-                    placeholder="+91 98251 12345"
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="9825112345 (10 digits)"
                     value={studentForm.parentPhone}
-                    onChange={(e) => setStudentForm({ ...studentForm, parentPhone: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                    onChange={(e) => {
+                      clearFormError('addStudent');
+                      setStudentForm({ ...studentForm, parentPhone: e.target.value.replace(/\D/g, '').slice(0, 10) });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border font-mono ${
+                      phoneLiveErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                    }`}
                   />
+                  {phoneLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{phoneLiveErr}</p>}
                 </div>
               </div>
+                  </>
+                );
+              })()}
 
               <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
                 <button
@@ -2150,6 +2348,17 @@ export const AdminDashboard = ({ setCurrentPath }) => {
 
             <form onSubmit={handleAddFacultySubmit} noValidate className="space-y-3 text-xs">
               {renderFormError('addFaculty')}
+              {(() => {
+                const facNameLiveErr = facultyForm.name.trim() ? validateLegalName(facultyForm.name, 'Faculty Name') : null;
+                const facEmailLiveErr = facultyForm.email.trim() ? validateEmailAddress(facultyForm.email, { required: true, label: 'Faculty Email' }) : null;
+                const facDesigLiveErr = facultyForm.designation.trim() ? validateLegalName(facultyForm.designation, 'Designation') : null;
+                const rawSubs = facultyForm.subjects.trim();
+                const facSubsLiveErr = rawSubs && rawSubs.split(',').map(s => s.trim()).filter(Boolean).some(p => p.replace(/[^A-Za-z]/g, '').length < 2)
+                  ? 'Each subject must include at least 2 letters.'
+                  : null;
+
+                return (
+                  <>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Faculty Name</label>
                 <input
@@ -2157,9 +2366,15 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   required
                   placeholder="e.g. Dr. Bhavik Shah"
                   value={facultyForm.name}
-                  onChange={(e) => setFacultyForm({ ...facultyForm, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  onChange={(e) => {
+                    clearFormError('addFaculty');
+                    setFacultyForm({ ...facultyForm, name: e.target.value });
+                  }}
+                  className={`w-full px-3 py-2 rounded-xl border focus:outline-none focus:ring-2 ${
+                    facNameLiveErr ? 'border-rose-400 focus:ring-rose-500/20 bg-rose-50/40' : 'border-slate-200 focus:ring-indigo-500/20'
+                  }`}
                 />
+                {facNameLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{facNameLiveErr}</p>}
               </div>
 
               <div>
@@ -2169,9 +2384,15 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   required
                   placeholder="bhavik.shah.ljp@gmail.com"
                   value={facultyForm.email}
-                  onChange={(e) => setFacultyForm({ ...facultyForm, email: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                  onChange={(e) => {
+                    clearFormError('addFaculty');
+                    setFacultyForm({ ...facultyForm, email: e.target.value });
+                  }}
+                  className={`w-full px-3 py-2 rounded-xl border font-mono ${
+                    facEmailLiveErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                  }`}
                 />
+                {facEmailLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{facEmailLiveErr}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -2181,9 +2402,15 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                     type="text"
                     placeholder="Assistant Professor"
                     value={facultyForm.designation}
-                    onChange={(e) => setFacultyForm({ ...facultyForm, designation: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                    onChange={(e) => {
+                      clearFormError('addFaculty');
+                      setFacultyForm({ ...facultyForm, designation: e.target.value });
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border ${
+                      facDesigLiveErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                    }`}
                   />
+                  {facDesigLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{facDesigLiveErr}</p>}
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Department</label>
@@ -2207,10 +2434,19 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   type="text"
                   placeholder="e.g. Cloud Computing, AI Essentials"
                   value={facultyForm.subjects}
-                  onChange={(e) => setFacultyForm({ ...facultyForm, subjects: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  onChange={(e) => {
+                    clearFormError('addFaculty');
+                    setFacultyForm({ ...facultyForm, subjects: e.target.value });
+                  }}
+                  className={`w-full px-3 py-2 rounded-xl border ${
+                    facSubsLiveErr ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'
+                  }`}
                 />
+                {facSubsLiveErr && <p className="text-[10px] text-rose-600 font-semibold mt-1">{facSubsLiveErr}</p>}
               </div>
+                  </>
+                );
+              })()}
 
               <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
                 <button

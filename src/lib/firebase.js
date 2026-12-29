@@ -1,5 +1,14 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  updateProfile,
+  signOut
+} from 'firebase/auth';
 
 // Support credentials from both .env (Vite) and optional browser runtime config
 export const getFirebaseConfig = () => {
@@ -72,4 +81,54 @@ export const signInWithGoogleDirect = async () => {
     photoURL: user.photoURL,
     uid: user.uid
   };
+};
+
+export const signUpWithFirebaseEmail = async (email, password, displayName = '') => {
+  const auth = getFirebaseAuth();
+  if (!auth) return { success: false, error: 'FIREBASE_NOT_CONFIGURED' };
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    if (displayName && cred.user) {
+      await updateProfile(cred.user, { displayName }).catch(() => {});
+    }
+    return { success: true, user: cred.user };
+  } catch (err) {
+    // If already exists in Firebase, still allow Supabase flow to proceed
+    if (err?.code === 'auth/email-already-in-use') {
+      return { success: true, alreadyExists: true };
+    }
+    return { success: false, code: err?.code, message: err?.message };
+  }
+};
+
+export const signInWithFirebaseEmail = async (email, password) => {
+  const auth = getFirebaseAuth();
+  if (!auth) return { success: false, error: 'FIREBASE_NOT_CONFIGURED' };
+  try {
+    const cred = await signInWithEmailAndPassword(auth, email, password);
+    return { success: true, user: cred.user };
+  } catch (err) {
+    return { success: false, code: err?.code, message: err?.message };
+  }
+};
+
+export const resetFirebasePassword = async (email) => {
+  const auth = getFirebaseAuth();
+  if (!auth) return { success: false };
+  try {
+    await sendPasswordResetEmail(auth, email);
+    return { success: true };
+  } catch (err) {
+    return { success: false, code: err?.code, message: err?.message };
+  }
+};
+
+export const signOutFirebase = async () => {
+  const auth = getFirebaseAuth();
+  if (!auth) return;
+  try {
+    await signOut(auth);
+  } catch {
+    // ignore
+  }
 };

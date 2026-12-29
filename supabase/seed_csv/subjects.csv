@@ -1,0 +1,6 @@
+id,code,name,short_name,department,semester,credits,faculty,faculty_email,room,total_lectures,attended
+sub_1,3150703,Analysis & Design of Algorithms (ADA),ADA,Information Technology,Sem 5,5,Prof. Rajesh Sharma,faculty.ljp@gmail.com,Lab 302,42,37
+sub_2,3150710,Computer Networks (CN),CN,Information Technology,Sem 5,4,Dr. Anjali Mehta,anjali.mehta.ljp@gmail.com,Classroom 405,38,31
+sub_3,3150711,Software Engineering (SE),SE,Information Technology,Sem 5,4,Prof. K. R. Dave,kr.dave.ljp@gmail.com,Classroom 408,36,25
+sub_4,3150713,Python for Data Science,PDS,Information Technology,Sem 5,4,Prof. Sneha Verma,sneha.verma.ljp@gmail.com,IoT Lab,40,36
+sub_5,3150005,Integrated Personality Development Course (IPDC),IPDC,Information Technology,Sem 5,2,Prof. H. B. Vyas,hb.vyas.ljp@gmail.com,Seminar Hall 1,20,18

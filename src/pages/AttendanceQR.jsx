@@ -138,6 +138,7 @@ export const AttendanceQR = ({ setCurrentPath }) => {
     subjects,
     qrSecondsLeft, 
     getSubjectQrToken,
+    createServerQrToken,
     verifyStudentQRAttendance,
     roster 
   } = useApp();
@@ -172,11 +173,26 @@ export const AttendanceQR = ({ setCurrentPath }) => {
 
   const [scanResult, setScanResult] = useState(null);
   const [isScanning, setIsScanning] = useState(false);
+  const [serverQrToken, setServerQrToken] = useState('');
   const canvasRef = useRef(null);
 
   // Active subject object
   const activeSubject = subjects.find(s => s.id === selectedSubjectId) || subjects[0];
-  const activeSubjectToken = getSubjectQrToken(activeSubject);
+  const activeSubjectToken = serverQrToken || getSubjectQrToken(activeSubject);
+
+  // Generate server-verified QR token with expiry when Faculty/Admin broadcasts
+  useEffect(() => {
+    let active = true;
+    if (activeTab === 'BROADCAST' && activeSubject && (currentUser?.role === 'FACULTY' || currentUser?.role === 'ADMIN')) {
+      createServerQrToken(activeSubject, 60).then((res) => {
+        if (active && res?.success && res.token) {
+          setServerQrToken(res.token);
+        }
+      });
+    }
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, activeSubject?.id]);
 
   // Render QR Code onto main projector canvas
   useEffect(() => {
@@ -194,11 +210,11 @@ export const AttendanceQR = ({ setCurrentPath }) => {
     }
   }, [activeSubjectToken, activeTab, selectedSubjectId]);
 
-  const handleLiveQRScan = (code) => {
+  const handleLiveQRScan = async (code) => {
     setIsScanning(true);
     setScanResult(null);
 
-    const res = verifyStudentQRAttendance(
+    const res = await verifyStudentQRAttendance(
       code, 
       studentTargetSubject === 'AUTO' ? null : studentTargetSubject
     );
@@ -210,15 +226,14 @@ export const AttendanceQR = ({ setCurrentPath }) => {
     setIsScanning(true);
     setScanResult(null);
 
-    setTimeout(() => {
-      // Pass active token of the target subject or broadcast subject
+    setTimeout(async () => {
       const targetToken = studentTargetSubject === 'AUTO' 
         ? activeSubjectToken 
         : getSubjectQrToken(studentTargetSubject);
         
-      const res = verifyStudentQRAttendance(
+      const res = await verifyStudentQRAttendance(
         targetToken, 
-        studentTargetSubject === 'AUTO' ? activeSubject.id : studentTargetSubject
+        studentTargetSubject === 'AUTO' ? activeSubject?.id : studentTargetSubject
       );
       setIsScanning(false);
       setScanResult(res);

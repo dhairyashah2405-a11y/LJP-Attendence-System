@@ -13,7 +13,17 @@ import {
   SYSTEM_ACTIVITIES,
   FACE_FAILURE_LOGS
 } from '../data/mockData';
-import { supabaseService } from '../services/supabaseService';
+import { supabaseService, calculateAttendanceFromRecords } from '../services/supabaseService';
+import { supabase } from '../lib/supabase';
+import {
+  signUpWithFirebaseEmail,
+  signInWithFirebaseEmail,
+  resetFirebasePassword,
+  signOutFirebase
+} from '../lib/firebase';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
 import { extractFaceDescriptor } from '../utils/faceMatcher';
 
 const AppContext = createContext();
@@ -109,10 +119,161 @@ const persistUserSession = (user, rememberMeOption) => {
   }
 };
 
+const mapProfileToAppUser = (authUser, profile = null) => {
+  if (!authUser) return null;
+  const meta = authUser.user_metadata || {};
+  const email = profile?.email || authUser.email || '';
+  const name =
+    profile?.name ||
+    meta.name ||
+    meta.full_name ||
+    (email ? email.split('@')[0] : 'Student');
+  const rollNo = profile?.roll_no || meta.roll_no || '';
+  const enrollmentNo = profile?.enrollment_no || meta.enrollment_no || '';
+  const department = profile?.department || meta.department || 'Information Technology';
+  const avatar = profile?.avatar_url || meta.avatar_url || meta.picture || '';
+  const role = profile?.role || 'STUDENT';
+  const cleanTag = String(rollNo || authUser.id || 'USER')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toUpperCase();
+
+  return {
+    id: authUser.id,
+    email,
+    name,
+    role,
+    rollNo,
+    enrollmentNo,
+    department,
+    semester: 'Semester 5',
+    division: rollNo || 'IT-A',
+    avatar,
+    phone: meta.phone || '',
+    attendanceRate: 0,
+    attendedLectures: 0,
+    totalLectures: 0,
+    sessionsCount: 0,
+    faceRegistered: false,
+    biometricHash: `BIO-HASH-${cleanTag}-LJP`,
+    authQrToken: `LJP-AUTH-${cleanTag}`
+  };
+};
+
 export const AppProvider = ({ children }) => {
-  // 1. Current Authenticated User (Starts null so users see Login / Sign Up first)
-  const [currentUser, setCurrentUser] = useState(readInitialUser);
+  // 1. Current Authenticated User (Managed by Supabase Auth session)
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(Boolean(supabase));
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [dataError, setDataError] = useState(null);
+  const [attendanceRecords, setAttendanceRecords] = useState([]);
+  const [loginActivity, setLoginActivity] = useState([]);
   const [faceHydrationTick, setFaceHydrationTick] = useState(0);
+
+  const clearDataError = () => setDataError(null);
+
+  const loadUserProfile = async (authUser) => {
+    if (!authUser || !supabase) return null;
+    try {
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', authUser.id)
+        .maybeSingle();
+
+      if (error) {
+        console.warn('Could not load user profile:', error.message);
+      }
+
+      const mapped = mapProfileToAppUser(authUser, profile);
+      setCurrentUser(mapped);
+      return mapped;
+    } catch (err) {
+      console.warn('Error loading user profile:', err);
+      const fallback = mapProfileToAppUser(authUser, null);
+      setCurrentUser(fallback);
+      return fallback;
+    }
+  };
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+
+    const initAuth = async () => {
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error) {
+          console.warn('Supabase getSession error:', error.message);
+        }
+        if (isMounted && session?.user) {
+          await loadUserProfile(session.user);
+        }
+      } catch (err) {
+        console.warn('Auth initialization failed:', err);
+      } finally {
+        if (isMounted) setAuthLoading(false);
+      }
+    };
+
+    initAuth();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (!isMounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      }
+      if (session?.user) {
+        await loadUserProfile(session.user);
+      } else if (event === 'SIGNED_OUT') {
+        setCurrentUser(null);
+        setIsPasswordRecovery(false);
+        persistUserSession(null);
+      }
+      setAuthLoading(false);
+    });
+
+    let appUrlListener = null;
+    if (Capacitor.isNativePlatform()) {
+      CapApp.addListener('appUrlOpen', async ({ url }) => {
+        if (!url || !url.startsWith('edu.ljpolytechnic.attendancehub://auth-callback')) return;
+        try {
+          await Browser.close().catch(() => {});
+          const parsedUrl = new URL(url);
+          const code = parsedUrl.searchParams.get('code');
+          if (code) {
+            await supabase.auth.exchangeCodeForSession(code);
+            return;
+          }
+          if (parsedUrl.hash) {
+            const hashParams = new URLSearchParams(parsedUrl.hash.replace(/^#/, ''));
+            const accessToken = hashParams.get('access_token');
+            const refreshToken = hashParams.get('refresh_token');
+            if (accessToken && refreshToken) {
+              await supabase.auth.setSession({
+                access_token: accessToken,
+                refresh_token: refreshToken,
+              });
+            }
+          }
+        } catch (err) {
+          console.warn('Failed to handle Android OAuth callback:', err);
+        }
+      }).then((handle) => {
+        appUrlListener = handle;
+      });
+    }
+
+    return () => {
+      isMounted = false;
+      subscription?.unsubscribe();
+      appUrlListener?.remove();
+    };
+  }, []);
 
   // 2. Active Subjects & Student Attendance
   const [subjects, setSubjects] = useState(() => {
@@ -241,22 +402,51 @@ export const AppProvider = ({ children }) => {
     return () => clearInterval(interval);
   }, []);
 
-  // Fetch initial data from Supabase if configured
-  useEffect(() => {
-    async function loadRemoteData() {
-      if (supabaseService.isAvailable()) {
-        const remote = await supabaseService.fetchInitialData();
-        if (remote) {
-          if (remote.subjects?.length) setSubjects(remote.subjects);
-          if (remote.roster?.length) setRoster(remote.roster);
-          if (remote.history?.length) setHistory(remote.history);
-          if (remote.leaves?.length) setLeaves(remote.leaves);
-          if (remote.announcements?.length) setAnnouncements(remote.announcements);
-        }
-      }
+  // Fetch live data from Supabase whenever authenticated user changes (no silent mock fallback)
+  const refreshData = async () => {
+    if (!currentUser || !supabaseService.isAvailable()) return;
+    setDataLoading(true);
+    setDataError(null);
+    const { data, error } = await supabaseService.fetchInitialData();
+    if (error) {
+      setDataError(error);
+      setDataLoading(false);
+      return;
     }
-    loadRemoteData();
-  }, []);
+    if (data) {
+      setSubjects(data.subjects || []);
+      setRoster(data.roster || []);
+      setHistory(data.history || []);
+      setAttendanceRecords(data.attendanceRecords || []);
+      setLeaves(data.leaves || []);
+      setAnnouncements(data.announcements || []);
+      setFacultyList(data.facultyList || []);
+      setFacultyPunchIns(data.facultyPunchIns || []);
+      setAssignments(data.assignments || []);
+      setParentNotifications(data.parentNotifications || []);
+      if (data.adminSettings) setAdminSettings(data.adminSettings);
+    }
+    const actRes = await supabaseService.fetchLoginActivity(50);
+    if (!actRes.error) {
+      setLoginActivity(actRes.data || []);
+    }
+    setDataLoading(false);
+  };
+
+  useEffect(() => {
+    if (currentUser?.id && supabaseService.isAvailable()) {
+      refreshData();
+      const unsubscribe = supabaseService.subscribeRealtime(() => {
+        refreshData();
+      });
+      return () => unsubscribe();
+    } else if (!currentUser) {
+      setDataError(null);
+      setAttendanceRecords([]);
+      setLoginActivity([]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.id]);
 
   // Save active user session changes
   useEffect(() => {
@@ -334,19 +524,38 @@ export const AppProvider = ({ children }) => {
   };
 
   // Assignment Management Methods
-  const addAssignment = (newAsn) => {
+  const addAssignment = async (newAsn) => {
     const asn = {
       id: "asn_" + Date.now(),
-      status: "PENDING",
+      status: "ACTIVE",
+      department: currentUser?.department || "Information Technology",
+      facultyName: currentUser?.name || "Faculty",
+      facultyEmail: currentUser?.email || "",
       createdAt: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
       ...newAsn
     };
     setAssignments(prev => [asn, ...prev]);
+    if (supabaseService.isAvailable()) {
+      const res = await supabaseService.addAssignment(asn);
+      if (!res.success) {
+        setDataError(res.error);
+        setAssignments(prev => prev.filter(a => a.id !== asn.id));
+        return null;
+      }
+    }
     return asn;
   };
 
-  const deleteAssignment = (asnId) => {
+  const deleteAssignment = async (asnId) => {
+    const prevList = assignments;
     setAssignments(prev => prev.filter(a => a.id !== asnId));
+    if (supabaseService.isAvailable()) {
+      const res = await supabaseService.deleteAssignment(asnId);
+      if (!res.success) {
+        setDataError(res.error);
+        setAssignments(prevList);
+      }
+    }
   };
 
   // 12. Academic Performance Marks
@@ -405,10 +614,15 @@ export const AppProvider = ({ children }) => {
 
   const [faceFailureLogs] = useState(() => safeReadLocalJson('ljp_face_failures', FACE_FAILURE_LOGS));
 
-  const sendFacultyMessage = (facultyEmail, facultyName, messageText) => {
+  const sendFacultyMessage = async (facultyEmail, facultyName, messageText) => {
     const newNotif = {
       id: "msg_" + Date.now(),
-      studentName: currentUser?.name || "Shah Dhairya",
+      studentId: currentUser?.id || "",
+      studentName: currentUser?.name || "Parent",
+      rollNo: currentUser?.rollNo || "",
+      parentEmail: currentUser?.email || "",
+      senderName: currentUser?.name || "Parent",
+      senderRole: currentUser?.role || "PARENT",
       type: "FACULTY_COMMUNICATION",
       title: `Message sent to ${facultyName}`,
       date: "Just now",
@@ -416,15 +630,22 @@ export const AppProvider = ({ children }) => {
       message: `Parent note: "${messageText}" successfully relayed to ${facultyName} (${facultyEmail}).`
     };
     setParentNotifications(prev => [newNotif, ...prev]);
+    if (supabaseService.isAvailable()) {
+      const res = await supabaseService.addParentNotification(newNotif);
+      if (!res.success) setDataError(res.error);
+    }
     return newNotif;
   };
 
-  const sendParentNotification = ({ studentName, studentRoll, parentEmail, type, title, message, attendanceRate, urgency = "HIGH" }) => {
+  const sendParentNotification = async ({ studentName, studentRoll, parentEmail, type, title, message, attendanceRate, urgency = "HIGH" }) => {
     const newNotif = {
       id: "alert_" + Date.now(),
-      studentName: studentName || "Shah Dhairya",
-      studentRoll: studentRoll || "21IT042",
-      parentEmail: parentEmail || "parent.ljp@gmail.com",
+      studentName: studentName || "Student",
+      rollNo: studentRoll || "",
+      studentRoll: studentRoll || "",
+      parentEmail: parentEmail || "",
+      senderName: currentUser?.name || "Faculty",
+      senderRole: currentUser?.role || "FACULTY",
       type: type || "ATTENDANCE_DEFICIT",
       title: title || `Official Attendance & Academic Alert: ${studentName}`,
       date: new Date().toLocaleDateString("en-GB", { day: 'numeric', month: 'short', year: 'numeric' }),
@@ -432,9 +653,17 @@ export const AppProvider = ({ children }) => {
       message,
       attendanceRate,
       urgency,
-      sender: currentUser?.name || "Prof. Rajesh Sharma (Faculty HOD)"
+      sender: currentUser?.name || "Faculty"
     };
     setParentNotifications(prev => [newNotif, ...prev]);
+    if (supabaseService.isAvailable()) {
+      const res = await supabaseService.addParentNotification(newNotif);
+      if (!res.success) {
+        setDataError(res.error);
+        setParentNotifications(prev => prev.filter(n => n.id !== newNotif.id));
+        return null;
+      }
+    }
     return newNotif;
   };
 
@@ -723,11 +952,15 @@ export const AppProvider = ({ children }) => {
     }));
   };
 
-  const recordFacultyDutyPunchIn = ({ confidence = 98.9, location = "L.J. Polytechnic Campus" } = {}) => {
+  const recordFacultyDutyPunchIn = async ({ confidence = 98.9, location = "L.J. Polytechnic Campus" } = {}) => {
     const punchRecord = {
       id: "pnc_" + Date.now(),
-      facultyId: currentUser?.id || "usr_faculty_1",
-      facultyName: currentUser?.name || "Prof. Rajesh Sharma",
+      facultyId: currentUser?.id || "",
+      facultyName: currentUser?.name || "Faculty",
+      facultyEmail: currentUser?.email || "",
+      department: currentUser?.department || "Information Technology",
+      type: "DUTY_PUNCH_IN",
+      timestamp: new Date().toISOString(),
       date: new Date().toISOString().split("T")[0],
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       status: "PRESENT",
@@ -737,300 +970,182 @@ export const AppProvider = ({ children }) => {
     };
 
     setFacultyPunchIns(prev => [punchRecord, ...prev]);
+    if (supabaseService.isAvailable()) {
+      const res = await supabaseService.addFacultyPunchIn(punchRecord);
+      if (!res.success) setDataError(res.error);
+    }
     return punchRecord;
   };
 
-  // Auth Functions
-  const login = (emailOrRoll, password, role, rememberMe = false) => {
-    const input = (emailOrRoll || '').trim().toLowerCase();
-    const registeredUsers = safeReadLocalJson(REGISTERED_USERS_KEY, []);
-
-    // 1. Check in registered users first (preserves signed-up accounts)
-    let found = registeredUsers.find(
-      u => (u.email?.toLowerCase() === input || u.rollNo?.toLowerCase() === input) && (!role || u.role === role)
-    );
-
-    // 2. Check in INITIAL_USERS (match exact email/roll, preferring requested role when provided)
-    if (!found) {
-      found = INITIAL_USERS.find(
-        u => (u.email?.toLowerCase() === input || u.rollNo?.toLowerCase() === input) && (!role || u.role === role)
-      ) || INITIAL_USERS.find(
-        u => u.email?.toLowerCase() === input || u.rollNo?.toLowerCase() === input
-      );
+  // Auth Functions (Supabase Auth)
+  const login = async (email, password) => {
+    if (!supabase) {
+      return { success: false, message: 'Supabase is not configured. Check your environment variables.' };
     }
-
-    // 2. If not found in INITIAL_USERS, search within the class roster
-    if (!found) {
-      const rosterStudent = roster.find(
-        s => s.email?.toLowerCase() === input || 
-             s.rollNo?.toLowerCase() === input || 
-             s.enrollmentNo?.toLowerCase() === input ||
-             s.name?.toLowerCase().includes(input)
-      );
-
-      if (rosterStudent) {
-        found = {
-          id: rosterStudent.id,
-          name: rosterStudent.name.replace(" (You)", ""),
-          email: rosterStudent.email,
-          role: "STUDENT",
-          department: rosterStudent.department || "Information Technology",
-          semester: rosterStudent.semester || "Semester 5",
-          division: "IT-A",
-          rollNo: rosterStudent.rollNo,
-          enrollmentNo: rosterStudent.enrollmentNo,
-          avatar: rosterStudent.id === 'std_4'
-            ? "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80"
-            : `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80`,
-          phone: "+91 98765 " + (rosterStudent.rollNo?.slice(-4) || "43210"),
-          parentEmail: rosterStudent.parentEmail,
-          attendanceRate: rosterStudent.attendanceRate,
-          faceRegistered: true,
-          faceRegistrationDate: "10 Aug 2026",
-          biometricHash: `BIO-HASH-${rosterStudent.rollNo}-LJP`
-        };
-      }
-    }
-
-    if (found) {
-      persistUserSession(found, rememberMe);
-      setCurrentUser(found);
-      return { success: true, user: found };
-    }
-
-    const isFaculty = (role === 'FACULTY' || emailOrRoll.toLowerCase().includes('faculty'));
-    const generatedRoll = "21IT" + String(Math.floor(100 + Math.random() * 899));
-    const generatedEnroll = "210410116" + String(Math.floor(100 + Math.random() * 899));
-
-    const newUser = {
-      id: "usr_" + Date.now(),
-      name: emailOrRoll.split("@")[0].replace(".", " ").toUpperCase(),
-      email: emailOrRoll,
-      role: isFaculty ? "FACULTY" : (role || "STUDENT"),
-      department: "Information Technology",
-      semester: "Semester 5",
-      division: "IT-A",
-      rollNo: generatedRoll,
-      enrollmentNo: generatedEnroll,
-      avatar: isFaculty 
-        ? "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80"
-        : "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
-      phone: "+91 99999 88888",
-      attendanceRate: 0,
-      attendedLectures: 0,
-      totalLectures: 0,
-      sessionsCount: 0,
-      isNewAccount: true
-    };
-
-    if (newUser.role === 'STUDENT') {
-      setRoster(prev => {
-        if (prev.some(s => s.email?.toLowerCase() === emailOrRoll.toLowerCase())) return prev;
-        return [
-          ...prev,
-          {
-            id: newUser.id,
-            rollNo: newUser.rollNo,
-            enrollmentNo: newUser.enrollmentNo,
-            name: newUser.name,
-            department: newUser.department,
-            semester: newUser.semester,
-            email: newUser.email,
-            parentEmail: "parent." + newUser.email,
-            status: "PRESENT",
-            attendanceRate: 0
-          }
-        ];
-      });
-    } else if (newUser.role === 'FACULTY') {
-      setFacultyList(prev => {
-        if (prev.some(f => f.email?.toLowerCase() === emailOrRoll.toLowerCase())) return prev;
-        return [
-          ...prev,
-          {
-            id: newUser.id,
-            name: newUser.name,
-            email: newUser.email,
-            designation: "Assistant Professor",
-            department: newUser.department,
-            phone: newUser.phone,
-            subjects: ["Analysis & Design of Algorithms (ADA)"],
-            sessionsCount: 0
-          }
-        ];
-      });
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      return { success: false, message: 'Please enter both email and password.' };
     }
 
     try {
-      const existingReg = safeReadLocalJson(REGISTERED_USERS_KEY, []);
-      const filteredReg = existingReg.filter(u => u.email?.toLowerCase() !== newUser.email.toLowerCase());
-      localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify([newUser, ...filteredReg]));
-    } catch (e) {
-      console.warn("Could not store registered user:", e);
-    }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
 
-    persistUserSession(newUser, rememberMe);
-    setCurrentUser(newUser);
-    return { success: true, user: newUser };
+      if (error) {
+        return {
+          success: false,
+          message: error.message || 'Invalid email or password.'
+        };
+      }
+
+      if (!data?.user) {
+        return {
+          success: false,
+          message: 'Sign in failed. Please check your credentials and try again.'
+        };
+      }
+
+      const mapped = await loadUserProfile(data.user);
+
+      // Sync sign-in with Firebase Auth (smart-attendence-system-b8fe5)
+      const fbRes = await signInWithFirebaseEmail(cleanEmail, password);
+      if (!fbRes.success && fbRes.code === 'auth/user-not-found') {
+        await signUpWithFirebaseEmail(cleanEmail, password, mapped?.name || '');
+      }
+
+      if (mapped) {
+        supabaseService.recordLoginActivity({
+          userId: mapped.id,
+          email: mapped.email,
+          name: mapped.name,
+          role: mapped.role,
+          eventType: 'LOGIN',
+          authMethod: 'EMAIL',
+        });
+      }
+
+      return { success: true, user: mapped };
+    } catch (err) {
+      return {
+        success: false,
+        message: err?.message || 'Unable to sign in right now. Please try again.'
+      };
+    }
   };
 
-  const signup = ({
+  const signup = async ({
     name,
     email,
     password,
-    role = 'STUDENT',
     rollNo,
     enrollmentNo,
     department,
-    designation,
-    phone,
     facePhoto = null,
     faceDescriptor = null,
-    autoLogin = true,
-    rememberMe = false
   }) => {
-    const existing = INITIAL_USERS.find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (existing) {
-      const enrichedExisting = {
-        ...existing,
-        authQrToken: buildUserAuthQrToken(existing),
-        ...(facePhoto
-          ? {
-              avatar: facePhoto,
-              faceRegistered: true,
-              faceDescriptor: faceDescriptor || undefined,
-              faceRegistrationDate: new Date().toLocaleDateString('en-GB', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric'
-              })
-            }
-          : {})
-      };
-      if (facePhoto) {
-        enrollFaceProfile(enrichedExisting.id, {
-          name: enrichedExisting.name,
-          role: enrichedExisting.role,
-          rollNo: enrichedExisting.rollNo || 'FACULTY',
-          biometricHash: enrichedExisting.biometricHash || `BIO-HASH-${enrichedExisting.rollNo || enrichedExisting.id}-LJP`,
-          faceDescriptor: faceDescriptor || undefined
-        });
-        addFaceToDataset(enrichedExisting.id, facePhoto, faceDescriptor);
-        try {
-          const existingReg = safeReadLocalJson(REGISTERED_USERS_KEY, []);
-          const filteredReg = existingReg.filter(u => u.email?.toLowerCase() !== enrichedExisting.email.toLowerCase());
-          localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify([enrichedExisting, ...filteredReg]));
-        } catch (e) {
-          console.warn("Could not store registered user:", e);
-        }
-      }
-      if (autoLogin) {
-        persistUserSession(enrichedExisting, rememberMe);
-        setCurrentUser(enrichedExisting);
-      }
-      return { success: true, user: enrichedExisting };
+    if (!supabase) {
+      return { success: false, message: 'Supabase is not configured. Check your environment variables.' };
     }
 
-    const assignedRoll = rollNo || ("21IT0" + Math.floor(10 + Math.random() * 89));
-    const assignedEnroll = enrollmentNo || ("2104101160" + Math.floor(10 + Math.random() * 89));
-    const randomPin = String(Math.floor(1000 + Math.random() * 9000));
-    const userId = "usr_" + Date.now();
-    const cleanRollTag = String(assignedRoll || userId).replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-    const biometricHash = `BIO-HASH-${cleanRollTag}-${randomPin}-LJP`;
-    const authQrToken = `LJP-AUTH-${cleanRollTag}-${randomPin}`;
-
-    const newUser = {
-      id: userId,
-      name: name || email.split("@")[0].replace(".", " ").toUpperCase(),
-      email: email,
-      role: role,
-      department: department || "Information Technology",
-      semester: "Semester 5",
-      division: "IT-A",
-      rollNo: assignedRoll,
-      enrollmentNo: assignedEnroll,
-      designation: designation || (role === 'FACULTY' ? 'Assistant Professor' : undefined),
-      avatar: facePhoto || (role === 'FACULTY' 
-        ? "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80"
-        : "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80"),
-      phone: phone || "+91 98765 43210",
-      attendanceRate: 0,
-      attendedLectures: 0,
-      totalLectures: 0,
-      sessionsCount: 0,
-      isNewAccount: true,
-      faceRegistered: Boolean(facePhoto && faceDescriptor),
-      faceDescriptor: faceDescriptor || undefined,
-      faceRegistrationDate: facePhoto
-        ? new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-        : undefined,
-      biometricHash,
-      authQrToken
-    };
-
-    if (role === 'STUDENT') {
-      setRoster(prev => {
-        if (prev.some(s => s.email.toLowerCase() === email.toLowerCase())) return prev;
-        return [
-          ...prev,
-          {
-            id: newUser.id,
-            rollNo: newUser.rollNo,
-            enrollmentNo: newUser.enrollmentNo,
-            name: newUser.name,
-            department: newUser.department,
-            semester: newUser.semester,
-            email: newUser.email,
-            parentEmail: "parent." + newUser.email,
-            parentPhone: newUser.phone || "+91 98765 43210",
-            status: "PRESENT",
-            attendanceRate: 0
-          }
-        ];
-      });
-    } else if (role === 'FACULTY') {
-      setFacultyList(prev => {
-        if (prev.some(f => f.email?.toLowerCase() === email.toLowerCase())) return prev;
-        return [
-          ...prev,
-          {
-            id: newUser.id,
-            name: newUser.name,
-            email: newUser.email,
-            designation: newUser.designation || "Assistant Professor",
-            department: newUser.department,
-            phone: newUser.phone,
-            subjects: ["Analysis & Design of Algorithms (ADA)"],
-            sessionsCount: 0
-          }
-        ];
-      });
-    }
-
-    if (facePhoto) {
-      enrollFaceProfile(newUser.id, {
-        name: newUser.name,
-        role: newUser.role,
-        rollNo: newUser.rollNo || "FACULTY",
-        biometricHash,
-        faceDescriptor: faceDescriptor || undefined
-      });
-      addFaceToDataset(newUser.id, facePhoto, faceDescriptor);
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanName = (name || '').trim();
+    if (!cleanEmail || !password || !cleanName) {
+      return { success: false, message: 'Name, email, and password are required.' };
     }
 
     try {
-      const existingReg = safeReadLocalJson(REGISTERED_USERS_KEY, []);
-      const filteredReg = existingReg.filter(u => u.email?.toLowerCase() !== newUser.email.toLowerCase());
-      localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify([newUser, ...filteredReg]));
-    } catch (e) {
-      console.warn("Could not store registered user:", e);
-    }
+      const redirectTo = Capacitor.isNativePlatform()
+        ? 'edu.ljpolytechnic.attendancehub://auth-callback'
+        : window.location.origin;
 
-    if (autoLogin) {
-      persistUserSession(newUser, rememberMe);
-      setCurrentUser(newUser);
+      // Never pass role from client; DB trigger handle_new_user() enforces 'STUDENT'
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          emailRedirectTo: redirectTo,
+          data: {
+            name: cleanName,
+            roll_no: rollNo || '',
+            enrollment_no: enrollmentNo || '',
+            department: department || 'Information Technology',
+          },
+        },
+      });
+
+      if (error) {
+        return { success: false, message: error.message || 'Could not create account.' };
+      }
+
+      if (!data?.user) {
+        return { success: false, message: 'Sign up failed. Please try again.' };
+      }
+
+      // Sync new account to Firebase Auth (smart-attendence-system-b8fe5)
+      await signUpWithFirebaseEmail(cleanEmail, password, cleanName);
+
+      if (!data.session) {
+        return {
+          success: true,
+          requiresEmailConfirmation: true,
+          message: 'Account created! Please check your email to confirm your account before signing in.',
+        };
+      }
+
+      const mapped = await loadUserProfile(data.user);
+
+      if (mapped) {
+        supabaseService.recordLoginActivity({
+          userId: mapped.id,
+          email: mapped.email,
+          name: mapped.name,
+          role: mapped.role,
+          eventType: 'SIGNUP',
+          authMethod: 'EMAIL',
+        });
+      }
+
+      if (facePhoto && faceDescriptor && mapped) {
+        const flatDescriptor = Array.isArray(faceDescriptor?.neural)
+          ? faceDescriptor.neural
+          : Array.isArray(faceDescriptor)
+            ? faceDescriptor
+            : [];
+
+        const faceSave = await supabaseService.saveFaceEnrollment({
+          userId: mapped.id,
+          consentGiven: true,
+          imageDataUrl: facePhoto,
+          descriptor: flatDescriptor,
+        });
+
+        if (faceSave?.success && faceSave.path) {
+          const signed = await supabaseService.getSignedFileUrl('face-images', faceSave.path, 60 * 60 * 24 * 7);
+          if (signed?.success && signed.url && supabase) {
+            await supabase.from('profiles').update({ avatar_url: signed.url }).eq('id', mapped.id);
+            setCurrentUser((prev) => (prev ? { ...prev, avatar: signed.url, faceRegistered: true } : prev));
+          }
+        }
+
+        enrollFaceProfile(mapped.id, {
+          name: mapped.name,
+          role: mapped.role,
+          rollNo: mapped.rollNo || 'STUDENT',
+          biometricHash: mapped.biometricHash,
+          faceDescriptor,
+        });
+        addFaceToDataset(mapped.id, facePhoto, faceDescriptor);
+      }
+
+      return { success: true, user: mapped };
+    } catch (err) {
+      return {
+        success: false,
+        message: err?.message || 'Unable to create account right now.'
+      };
     }
-    return { success: true, user: newUser };
   };
 
   const getFaceRegisteredAccounts = () => {
@@ -1287,39 +1402,124 @@ export const AppProvider = ({ children }) => {
     return { success: true, user: authenticatedUser };
   };
 
-  const loginWithGoogle = (email = 'student.ljp@gmail.com', role = 'STUDENT', name = null, avatar = null, rememberMe = false) => {
-    const found = INITIAL_USERS.find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (found) {
-      const updatedUser = avatar ? { ...found, avatar } : found;
-      persistUserSession(updatedUser, rememberMe);
-      setCurrentUser(updatedUser);
-      return { success: true, user: updatedUser };
+  const loginWithGoogle = async () => {
+    if (!supabase) {
+      return { success: false, message: 'Supabase is not configured.' };
     }
-    const signedUp = signup({
-      name: name || email.split('@')[0].replace('.', ' ').toUpperCase(),
-      email,
-      role,
-      rememberMe
-    });
-    if (signedUp && avatar) {
-      const withAvatar = { ...signedUp.user, avatar };
-      persistUserSession(withAvatar, rememberMe);
-      setCurrentUser(withAvatar);
+    try {
+      const isNative = Capacitor.isNativePlatform();
+      const redirectTo = isNative
+        ? 'edu.ljpolytechnic.attendancehub://auth-callback'
+        : window.location.origin;
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          skipBrowserRedirect: isNative,
+        },
+      });
+
+      if (error) {
+        return { success: false, message: error.message || 'Google Sign-In failed.' };
+      }
+
+      if (isNative && data?.url) {
+        await Browser.open({ url: data.url });
+      }
+
+      return { success: true, pendingOAuth: true };
+    } catch (err) {
+      return {
+        success: false,
+        message: err?.message || 'Unable to start Google Sign-In.'
+      };
     }
-    return signedUp;
   };
 
-  const switchRole = (newRole) => {
-    const targetUser = INITIAL_USERS.find(u => u.role === newRole) || {
-      ...currentUser,
-      role: newRole
-    };
-    setCurrentUser(targetUser);
+  const resetPassword = async (email) => {
+    if (!supabase) {
+      return { success: false, message: 'Supabase is not configured.' };
+    }
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      return { success: false, message: 'Please enter a valid email address.' };
+    }
+    try {
+      const redirectTo = Capacitor.isNativePlatform()
+        ? 'edu.ljpolytechnic.attendancehub://auth-callback'
+        : window.location.origin;
+
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo,
+      });
+      await resetFirebasePassword(cleanEmail);
+
+      if (error) {
+        return { success: false, message: error.message };
+      }
+      return {
+        success: true,
+        message: `Password reset link sent to ${cleanEmail}. Check your inbox.`
+      };
+    } catch (err) {
+      return {
+        success: false,
+        message: err?.message || 'Failed to send password reset email.'
+      };
+    }
   };
 
-  const logout = () => {
-    setCurrentUser(null);
-    persistUserSession(null);
+  const updatePassword = async (newPassword) => {
+    if (!supabase) {
+      return { success: false, message: 'Supabase is not configured.' };
+    }
+    if (!newPassword || newPassword.length < 6) {
+      return { success: false, message: 'Password must be at least 6 characters.' };
+    }
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        return { success: false, message: error.message };
+      }
+      setIsPasswordRecovery(false);
+      return { success: true, message: 'Password updated successfully!' };
+    } catch (err) {
+      return {
+        success: false,
+        message: err?.message || 'Failed to update password.'
+      };
+    }
+  };
+
+  const switchRole = () => {
+    console.warn('Role switching is disabled: roles are managed in Supabase profiles by Admins.');
+    return { success: false, message: 'Only an Admin can change user roles.' };
+  };
+
+  const logout = async () => {
+    try {
+      if (currentUser?.id && supabaseService.isAvailable()) {
+        await supabaseService.recordLoginActivity({
+          userId: currentUser.id,
+          email: currentUser.email,
+          name: currentUser.name,
+          role: currentUser.role,
+          eventType: 'LOGOUT',
+          authMethod: 'SESSION',
+        });
+      }
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+      await signOutFirebase();
+    } catch (err) {
+      console.warn('Supabase signOut error:', err);
+    } finally {
+      setCurrentUser(null);
+      setIsPasswordRecovery(false);
+      persistUserSession(null);
+    }
   };
 
   const updateUserProfile = (updatedFields) => {
@@ -1398,8 +1598,8 @@ export const AppProvider = ({ children }) => {
     setRoster(prev => prev.map(student => ({ ...student, status })));
   };
 
-  // Submit and save class attendance session
-  const saveAttendanceSession = (subjectName, code, sessionDate = null) => {
+  // Submit and save class attendance session + records atomically
+  const saveAttendanceSession = async (subjectName, code, sessionDate = null) => {
     const present = roster.filter(s => s.status === 'PRESENT' || s.status === 'LATE').length;
     const absent = roster.filter(s => s.status === 'ABSENT').length;
     const total = roster.length;
@@ -1417,53 +1617,43 @@ export const AppProvider = ({ children }) => {
       percentage: Number(percentage)
     };
 
-    setHistory(prev => [newRecord, ...prev]);
-
-    // If active faculty submitted attendance, increment their live conducted session count
-    if (currentUser?.role === 'FACULTY') {
-      setCurrentUser(prev => {
-        if (!prev) return prev;
-        const updated = {
-          ...prev,
-          sessionsCount: (prev.sessionsCount || 0) + 1
-        };
-        persistUserSession(updated);
-        return updated;
-      });
-      setFacultyList(prev => prev.map(f => f.email?.toLowerCase() === currentUser?.email?.toLowerCase() ? { ...f, sessionsCount: (f.sessionsCount || 0) + 1 } : f));
-    }
-
-    // Background sync to Supabase if configured
     if (supabaseService.isAvailable()) {
-      supabaseService.saveAttendanceSession(newRecord, roster);
+      const res = await supabaseService.saveAttendanceSession(newRecord, roster);
+      if (!res.success) {
+        setDataError(res.error);
+        return null;
+      }
     }
 
-    // Also update student subjects attended count if the logged-in student was marked present
-    const activeStudentEmail = currentUser?.email?.toLowerCase();
-    const myRosterEntry = roster.find(s => s.email?.toLowerCase() === activeStudentEmail || s.email === "student.ljp@gmail.com");
-    if (myRosterEntry && (myRosterEntry.status === 'PRESENT' || myRosterEntry.status === 'LATE')) {
-      setSubjects(prev => prev.map(sub => {
-        if (sub.name.includes(subjectName) || sub.code === code) {
-          return {
-            ...sub,
-            totalLectures: sub.totalLectures + 1,
-            attended: sub.attended + 1
-          };
-        }
-        return sub;
-      }));
+    setHistory(prev => [newRecord, ...prev]);
+    const newRecords = roster.map(r => ({
+      id: `rec_${newRecord.id}_${r.id}`,
+      sessionId: newRecord.id,
+      studentId: r.id,
+      student_id: r.id,
+      studentName: r.name,
+      rollNo: r.rollNo,
+      roll_no: r.rollNo,
+      status: r.status || 'PRESENT',
+      timestamp: new Date().toISOString()
+    }));
+    setAttendanceRecords(prev => [...newRecords, ...prev]);
+
+    if (currentUser?.role === 'FACULTY') {
+      setCurrentUser(prev => prev ? { ...prev, sessionsCount: (prev.sessionsCount || 0) + 1 } : prev);
+      setFacultyList(prev => prev.map(f => f.email?.toLowerCase() === currentUser?.email?.toLowerCase() ? { ...f, sessionsCount: (f.sessionsCount || 0) + 1 } : f));
     }
 
     return newRecord;
   };
 
   // Apply Leave
-  const applyLeave = (data) => {
+  const applyLeave = async (data) => {
     const newLeave = {
       id: "lv_" + Date.now(),
-      studentId: currentUser?.id || "usr_student_1",
-      studentName: currentUser?.name || "Shah Dhairya",
-      rollNo: currentUser?.rollNo || "21IT042",
+      studentId: currentUser?.id || "",
+      studentName: currentUser?.name || "Student",
+      rollNo: currentUser?.rollNo || "",
       type: data.type,
       startDate: data.startDate,
       endDate: data.endDate,
@@ -1474,33 +1664,31 @@ export const AppProvider = ({ children }) => {
       appliedOn: new Date().toISOString().split("T")[0],
       reviewedBy: null
     };
-    setLeaves(prev => [newLeave, ...prev]);
 
-    // Background sync to Supabase if configured
     if (supabaseService.isAvailable()) {
-      supabaseService.applyLeave(newLeave);
+      const res = await supabaseService.applyLeave(newLeave);
+      if (!res.success) {
+        setDataError(res.error);
+        return null;
+      }
     }
 
+    setLeaves(prev => [newLeave, ...prev]);
     return newLeave;
   };
 
   // Review Leave (Faculty/Admin approval)
-  const reviewLeave = (leaveId, status) => {
-    const reviewerName = currentUser?.name || "Prof. Rajesh Sharma";
-    setLeaves(prev => prev.map(l => {
-      if (l.id === leaveId) {
-        return {
-          ...l,
-          status,
-          reviewedBy: reviewerName
-        };
-      }
-      return l;
-    }));
+  const reviewLeave = async (leaveId, status) => {
+    const reviewerName = currentUser?.name || "Faculty";
+    const prevLeaves = leaves;
+    setLeaves(prev => prev.map(l => (l.id === leaveId ? { ...l, status, reviewedBy: reviewerName } : l)));
 
-    // Background sync to Supabase if configured
     if (supabaseService.isAvailable()) {
-      supabaseService.updateLeaveStatus(leaveId, status, reviewerName);
+      const res = await supabaseService.updateLeaveStatus(leaveId, status, reviewerName);
+      if (!res.success) {
+        setDataError(res.error);
+        setLeaves(prevLeaves);
+      }
     }
   };
 
@@ -1549,108 +1737,150 @@ export const AppProvider = ({ children }) => {
     return affectedSub;
   };
 
-  // Student QR Attendance Verification for any particular subject
-  const verifyStudentQRAttendance = (scannedCode, targetSubjectId = null) => {
+  // Create server-verified QR session with expiry (Faculty/Admin)
+  const createServerQrToken = async (subject, ttlSeconds = 60) => {
+    if (!supabaseService.isAvailable()) {
+      return { success: false, message: 'Supabase is not configured.' };
+    }
+    return supabaseService.createQrAttendanceSession({
+      subjectId: subject?.id || '',
+      subjectName: subject?.name || 'Lecture',
+      subjectCode: subject?.code || 'GEN',
+      ttlSeconds,
+    });
+  };
+
+  // Student QR Attendance Verification (server-verified with expiry & no duplicate marking)
+  const verifyStudentQRAttendance = async (scannedCode, targetSubjectId = null) => {
     if (!scannedCode || typeof scannedCode !== 'string' || !scannedCode.trim()) {
       return { success: false, message: "No QR code detected. Please align camera with screen." };
     }
 
     const codeStr = scannedCode.trim();
 
-    // Try to match subject from explicit selection first (if not AUTO)
-    let matchedSubject = null;
-
-    if (targetSubjectId && targetSubjectId !== 'AUTO') {
-      matchedSubject = subjects.find(s => 
-        s.id === targetSubjectId || 
-        s.code?.toLowerCase() === targetSubjectId.toLowerCase() || 
-        s.shortName?.toLowerCase() === targetSubjectId.toLowerCase()
-      );
-    }
-
-    // Auto-detect from scanned payload
-    if (!matchedSubject) {
-      for (const sub of subjects) {
-        const cleanTag = (sub.shortName || sub.code || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-        const codeLower = codeStr.toLowerCase();
-        if (
-          codeLower.includes(`ljp-${cleanTag}`) || 
-          (sub.code && codeLower.includes(sub.code.toLowerCase())) || 
-          (sub.shortName && codeLower.includes(sub.shortName.toLowerCase())) ||
-          (sub.name && codeLower.includes(sub.name.toLowerCase()))
-        ) {
-          matchedSubject = sub;
-          break;
-        }
-      }
-    }
-
-    // Default to first subject if code starts with LJP- or matches current qrToken
-    if (!matchedSubject && (codeStr === qrToken || codeStr.toUpperCase().startsWith("LJP-"))) {
-      matchedSubject = subjects[0];
-    }
-
-    if (matchedSubject) {
-      // Mark subject attended
-      setSubjects(prev => prev.map(sub => {
-        if (sub.id === matchedSubject.id) {
-          return {
-            ...sub,
-            attended: sub.attended + 1,
-            totalLectures: sub.totalLectures + 1
-          };
-        }
-        return sub;
-      }));
-
-      // Mark user present in current roster and update metrics
-      setRoster(prev => prev.map(s => {
-        if (s.email?.toLowerCase() === currentUser?.email?.toLowerCase() || s.id === currentUser?.id) {
-          return { ...s, status: 'PRESENT' };
-        }
-        return s;
-      }));
-
-      if (currentUser && currentUser.role === 'STUDENT') {
-        const newAttended = (currentUser.attendedLectures || 0) + 1;
-        const newTotal = (currentUser.totalLectures || 0) + 1;
-        const newRate = Number(((newAttended / newTotal) * 100).toFixed(1));
-        const updatedUser = {
-          ...currentUser,
-          attendedLectures: newAttended,
-          totalLectures: newTotal,
-          attendanceRate: newRate
+    if (supabaseService.isAvailable()) {
+      const serverRes = await supabaseService.verifyQrAttendanceServer(codeStr);
+      if (serverRes?.success) {
+        await refreshData();
+        const matchedSubject =
+          subjects.find((s) => s.code === serverRes.subject_code || s.name === serverRes.subject_name) ||
+          subjects[0] ||
+          { name: serverRes.subject_name, code: serverRes.subject_code, room: 'Classroom' };
+        return {
+          success: true,
+          subject: matchedSubject,
+          token: codeStr,
+          message: serverRes.message,
         };
-        setCurrentUser(updatedUser);
-        persistUserSession(updatedUser);
-        setRoster(prev => prev.map(s => s.id === currentUser.id || s.email?.toLowerCase() === currentUser.email?.toLowerCase() ? { ...s, attendanceRate: newRate, status: 'PRESENT' } : s));
       }
-
-      return { 
-        success: true, 
-        subject: matchedSubject,
+      return {
+        success: false,
+        duplicate: Boolean(serverRes?.duplicate),
+        expired: Boolean(serverRes?.expired),
         token: codeStr,
-        message: `Attendance verified successfully! Recorded for ${matchedSubject.name} (${matchedSubject.room}).` 
+        message: serverRes?.message || 'Invalid or expired QR token.',
       };
     }
 
-    return { 
-      success: false, 
+    return {
+      success: false,
       token: codeStr,
-      message: `Scanned code ("${codeStr.slice(0, 30)}${codeStr.length > 30 ? '...' : ''}") does not match any enrolled classroom subject. Please choose your target subject from the dropdown above or scan the official classroom QR.` 
+      message: 'Supabase is not configured. Server QR verification is required.',
     };
   };
 
-  // Overall attendance calculation for Student
-  const safeSubjectList = Array.isArray(subjects) ? subjects : DEFAULT_SUBJECTS;
-  const totalAttendedLectures = safeSubjectList.reduce((acc, curr) => acc + (Number(curr?.attended) || 0), 0);
-  const totalConductedLectures = safeSubjectList.reduce((acc, curr) => acc + (Number(curr?.totalLectures) || 0), 0);
-  const overallAttendancePercentage = totalConductedLectures > 0 
+  // Face Data with User Consent, Strict Access, & Delete Option
+  const saveFaceConsentAndData = async ({ consentGiven, imageDataUrl, descriptor }) => {
+    if (!currentUser?.id) return { success: false, error: 'Please sign in first.' };
+    if (!consentGiven) return { success: false, error: 'Please accept biometric face data consent.' };
+
+    const res = await supabaseService.saveFaceEnrollment({
+      userId: currentUser.id,
+      consentGiven,
+      imageDataUrl,
+      descriptor,
+    });
+    if (!res.success) {
+      setDataError(res.error);
+      return res;
+    }
+
+    enrollFaceProfile(currentUser.id, {
+      name: currentUser.name,
+      role: currentUser.role,
+      rollNo: currentUser.rollNo || 'USER',
+      biometricHash: currentUser.biometricHash,
+      faceDescriptor: descriptor,
+    });
+    if (imageDataUrl) {
+      addFaceToDataset(currentUser.id, imageDataUrl, descriptor);
+    }
+    setCurrentUser((prev) => (prev ? { ...prev, faceRegistered: true } : prev));
+    return { success: true };
+  };
+
+  const deleteFaceData = async () => {
+    if (!currentUser?.id) return { success: false, error: 'Please sign in first.' };
+    const res = await supabaseService.deleteFaceEnrollment(currentUser.id);
+    if (!res.success) {
+      setDataError(res.error);
+      return res;
+    }
+    setFaceProfiles((prev) => {
+      const next = { ...prev };
+      delete next[currentUser.id];
+      return next;
+    });
+    removeFaceFromDataset(currentUser.id);
+    setCurrentUser((prev) => (prev ? { ...prev, faceRegistered: false } : prev));
+    return { success: true };
+  };
+
+  // Private Storage Helpers (leave documents & profile photos)
+  const uploadLeaveDocument = async (file) => {
+    if (!currentUser?.id || !file) return { success: false, error: 'File and user session required.' };
+    const res = await supabaseService.uploadPrivateFile('leave-documents', currentUser.id, file, file.name);
+    if (!res.success) setDataError(res.error);
+    return res;
+  };
+
+  const uploadProfilePhoto = async (fileOrDataUrl) => {
+    if (!currentUser?.id || !fileOrDataUrl) return { success: false, error: 'Photo and user session required.' };
+    const up = await supabaseService.uploadPrivateFile('profile-photos', currentUser.id, fileOrDataUrl, 'avatar.jpg');
+    if (!up.success) {
+      setDataError(up.error);
+      return up;
+    }
+    const signed = await supabaseService.getSignedFileUrl('profile-photos', up.path, 60 * 60 * 24);
+    if (signed.success && signed.url) {
+      updateUserProfile({ avatar: signed.url });
+      if (supabase) {
+        await supabase.from('profiles').update({ avatar_url: signed.url }).eq('id', currentUser.id);
+      }
+    }
+    return { success: true, path: up.path, url: signed.url };
+  };
+
+  const getSignedFileUrl = (bucket, path) => supabaseService.getSignedFileUrl(bucket, path);
+
+  // Overall attendance calculation from attendance_records (falls back to subject counts only if no records yet)
+  const safeSubjectList = Array.isArray(subjects) ? subjects : [];
+  const recordCalc = calculateAttendanceFromRecords(
+    attendanceRecords,
+    currentUser?.role === 'STUDENT' ? currentUser?.rollNo : '',
+    currentUser?.role === 'STUDENT' ? currentUser?.id : ''
+  );
+  const subjectAttended = safeSubjectList.reduce((acc, curr) => acc + (Number(curr?.attended) || 0), 0);
+  const subjectTotal = safeSubjectList.reduce((acc, curr) => acc + (Number(curr?.totalLectures) || 0), 0);
+
+  const totalAttendedLectures = recordCalc.total > 0 ? recordCalc.attended : subjectAttended;
+  const totalConductedLectures = recordCalc.total > 0 ? recordCalc.total : subjectTotal;
+  const overallAttendancePercentage = totalConductedLectures > 0
     ? ((totalAttendedLectures / totalConductedLectures) * 100).toFixed(1)
     : 0;
 
   // Admin Operations: Student Management
-  const addStudentToRoster = (student) => {
+  const addStudentToRoster = async (student) => {
     const newStudent = {
       id: "std_" + Date.now(),
       rollNo: student.rollNo,
@@ -1662,39 +1892,47 @@ export const AppProvider = ({ children }) => {
       parentEmail: student.parentEmail || "parent." + student.email,
       parentPhone: student.parentPhone || "+91 98765 43210",
       status: "PRESENT",
-      attendanceRate: Number(student.attendanceRate) || 85
+      attendanceRate: Number(student.attendanceRate) || 0
     };
-    setRoster(prev => [newStudent, ...prev]);
 
-    // Background sync to Supabase if configured
     if (supabaseService.isAvailable()) {
-      supabaseService.addStudent(newStudent);
+      const res = await supabaseService.addStudent(newStudent);
+      if (!res.success) {
+        setDataError(res.error);
+        return null;
+      }
     }
 
+    setRoster(prev => [newStudent, ...prev]);
     return newStudent;
   };
 
-  const updateStudentInRoster = (studentId, updatedFields) => {
-    setRoster(prev => prev.map(s => {
-      if (s.id === studentId) {
-        return { ...s, ...updatedFields };
-      }
-      return s;
-    }));
+  const updateStudentInRoster = async (studentId, updatedFields) => {
+    const prevRoster = roster;
+    setRoster(prev => prev.map(s => (s.id === studentId ? { ...s, ...updatedFields } : s)));
     if (supabaseService.isAvailable()) {
-      supabaseService.updateStudent(studentId, updatedFields);
+      const res = await supabaseService.updateStudent(studentId, updatedFields);
+      if (!res.success) {
+        setDataError(res.error);
+        setRoster(prevRoster);
+      }
     }
   };
 
-  const deleteStudentFromRoster = (studentId) => {
+  const deleteStudentFromRoster = async (studentId) => {
+    const prevRoster = roster;
     setRoster(prev => prev.filter(s => s.id !== studentId));
     if (supabaseService.isAvailable()) {
-      supabaseService.deleteStudent(studentId);
+      const res = await supabaseService.deleteStudent(studentId);
+      if (!res.success) {
+        setDataError(res.error);
+        setRoster(prevRoster);
+      }
     }
   };
 
   // Admin Operations: Faculty Management
-  const addFaculty = (facultyData) => {
+  const addFaculty = async (facultyData) => {
     const newFac = {
       id: "fac_" + Date.now(),
       name: facultyData.name,
@@ -1702,71 +1940,111 @@ export const AppProvider = ({ children }) => {
       designation: facultyData.designation || "Assistant Professor",
       department: facultyData.department || "Information Technology",
       phone: facultyData.phone || "+91 98000 00000",
-      subjects: Array.isArray(facultyData.subjects) ? facultyData.subjects : [facultyData.subjects || "General Course"]
+      subjects: Array.isArray(facultyData.subjects) ? facultyData.subjects : [facultyData.subjects || "General Course"],
+      sessionsCount: 0
     };
+    if (supabaseService.isAvailable()) {
+      const res = await supabaseService.addFaculty(newFac);
+      if (!res.success) {
+        setDataError(res.error);
+        return null;
+      }
+    }
     setFacultyList(prev => [newFac, ...prev]);
     return newFac;
   };
 
-  const deleteFaculty = (facultyId) => {
+  const deleteFaculty = async (facultyId) => {
+    const prevList = facultyList;
     setFacultyList(prev => prev.filter(f => f.id !== facultyId));
+    if (supabaseService.isAvailable()) {
+      const res = await supabaseService.deleteFaculty(facultyId);
+      if (!res.success) {
+        setDataError(res.error);
+        setFacultyList(prevList);
+      }
+    }
   };
 
   // Admin Operations: Subject Management
-  const addSubject = (subjectData) => {
+  const addSubject = async (subjectData) => {
     const newSub = {
       id: "sub_" + Date.now(),
       code: subjectData.code || "31500" + Math.floor(10 + Math.random() * 90),
       name: subjectData.name,
       shortName: subjectData.shortName || subjectData.name.split(" ")[0],
+      department: subjectData.department || "Information Technology",
+      semester: subjectData.semester || "Sem 5",
       faculty: subjectData.faculty || "Prof. In-Charge",
-      facultyEmail: subjectData.facultyEmail || "faculty.ljp@gmail.com",
+      facultyEmail: subjectData.facultyEmail || "",
       credits: Number(subjectData.credits) || 4,
       room: subjectData.room || "Room 201",
-      totalLectures: Number(subjectData.totalLectures) || 30,
-      attended: Number(subjectData.attended) || 28,
+      totalLectures: Number(subjectData.totalLectures) || 0,
+      attended: Number(subjectData.attended) || 0,
       color: "from-indigo-600 to-purple-600"
     };
-    setSubjects(prev => [...prev, newSub]);
 
-    // Background sync to Supabase if configured
     if (supabaseService.isAvailable()) {
-      supabaseService.addSubject(newSub);
+      const res = await supabaseService.addSubject(newSub);
+      if (!res.success) {
+        setDataError(res.error);
+        return null;
+      }
     }
 
+    setSubjects(prev => [...prev, newSub]);
     return newSub;
   };
 
   // Admin Operations: Announcements
-  const publishAnnouncement = (annData) => {
+  const publishAnnouncement = async (annData) => {
     const newAnc = {
       id: "anc_" + Date.now(),
       title: annData.title,
-      date: new Date().toLocaleDateString("en-GB", { day: 'numeric', month: 'short', year: 'numeric' }),
+      author: currentUser?.name || "Academic Office",
+      date: new Date().toISOString().split("T")[0],
       category: annData.category || "Academic",
       priority: annData.priority || "NORMAL",
+      targetRole: annData.targetRole || "ALL",
       content: annData.content
     };
-    setAnnouncements(prev => [newAnc, ...prev]);
 
-    // Background sync to Supabase if configured
     if (supabaseService.isAvailable()) {
-      supabaseService.publishAnnouncement(newAnc);
+      const res = await supabaseService.publishAnnouncement(newAnc);
+      if (!res.success) {
+        setDataError(res.error);
+        return null;
+      }
     }
 
+    setAnnouncements(prev => [newAnc, ...prev]);
     return newAnc;
   };
 
-  const deleteAnnouncement = (annId) => {
+  const deleteAnnouncement = async (annId) => {
+    const prevList = announcements;
     setAnnouncements(prev => prev.filter(a => a.id !== annId));
     if (supabaseService.isAvailable()) {
-      supabaseService.deleteAnnouncement(annId);
+      const res = await supabaseService.deleteAnnouncement(annId);
+      if (!res.success) {
+        setDataError(res.error);
+        setAnnouncements(prevList);
+      }
     }
   };
 
   // Admin Operations: System Settings
-  const updateAdminSettings = (newSettings) => {
-    setAdminSettings(prev => ({ ...prev, ...newSettings }));
+  const updateAdminSettings = async (newSettings) => {
+    const prevSettings = adminSettings;
+    const merged = { ...adminSettings, ...newSettings };
+    setAdminSettings(merged);
+    if (supabaseService.isAvailable()) {
+      const res = await supabaseService.updateAdminSettings(merged);
+      if (!res.success) {
+        setDataError(res.error);
+        setAdminSettings(prevSettings);
+      }
+    }
   };
 
   return (
@@ -1774,10 +2052,20 @@ export const AppProvider = ({ children }) => {
       value={{
         isSupabaseConnected: supabaseService.isAvailable(),
         currentUser,
+        authLoading,
+        isPasswordRecovery,
+        dataLoading,
+        dataError,
+        clearDataError,
+        refreshData,
+        attendanceRecords,
+        loginActivity,
         updateUserProfile,
         login,
         signup,
         loginWithGoogle,
+        resetPassword,
+        updatePassword,
         loginWithFaceRecognition,
         loginWithQRCode,
         getFaceRegisteredAccounts,
@@ -1799,7 +2087,13 @@ export const AppProvider = ({ children }) => {
         qrSecondsLeft,
         tokenSeed,
         getSubjectQrToken,
+        createServerQrToken,
         verifyStudentQRAttendance,
+        saveFaceConsentAndData,
+        deleteFaceData,
+        uploadLeaveDocument,
+        uploadProfilePhoto,
+        getSignedFileUrl,
         recordLectureAttendance,
         overallAttendancePercentage,
         totalAttendedLectures,

@@ -37,12 +37,21 @@ export const validateEmailAddress = (rawEmail, { required = true, label = 'Email
   return null;
 };
 
-export const validatePhoneNumber = (rawPhone, { required = false, label = 'Phone Number' } = {}) => {
+export const validatePhoneNumber = (
+  rawPhone,
+  { required = false, label = 'Phone Number', exactTen = false } = {}
+) => {
   const value = String(rawPhone || '').trim();
   if (!value) {
     return required ? `${label} is required.` : null;
   }
   const digits = value.replace(/\D/g, '');
+  if (exactTen) {
+    if (digits.length !== 10) {
+      return `${label} must be exactly 10 digits.`;
+    }
+    return null;
+  }
   if (digits.length < 10 || digits.length > 13) {
     return `${label} must contain 10 to 13 digits.`;
   }
@@ -80,7 +89,8 @@ export const validateStudentForm = (
 
   const phoneErr = validatePhoneNumber(form?.parentPhone, {
     required: false,
-    label: 'Parent Phone'
+    label: 'Parent Phone',
+    exactTen: true
   });
   if (phoneErr) return { valid: false, error: phoneErr };
 
@@ -141,6 +151,18 @@ export const validateFacultyForm = (form, { facultyList = [] } = {}) => {
 
   const phoneErr = validatePhoneNumber(form?.phone, { required: false, label: 'Faculty Phone' });
   if (phoneErr) return { valid: false, error: phoneErr };
+
+  const rawSubjects = String(form?.subjects || '').trim();
+  if (rawSubjects) {
+    const parts = rawSubjects.split(',').map((s) => s.trim()).filter(Boolean);
+    const invalidSub = parts.find((p) => p.replace(/[^A-Za-z]/g, '').length < 2);
+    if (parts.length === 0 || invalidSub) {
+      return {
+        valid: false,
+        error: 'Assigned Subjects must contain valid subject names (at least 2 letters each, comma separated).'
+      };
+    }
+  }
 
   return {
     valid: true,

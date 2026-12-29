@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 
 export const LeaveManagement = ({ setCurrentPath }) => {
-  const { currentUser, leaves, applyLeave, reviewLeave } = useApp();
+  const { currentUser, leaves, applyLeave, reviewLeave, uploadLeaveDocument } = useApp();
+  const [uploadedDocPath, setUploadedDocPath] = useState('');
 
   const [leaveType, setLeaveType] = useState('Medical Leave');
   const [startDate, setStartDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -44,11 +45,12 @@ export const LeaveManagement = ({ setCurrentPath }) => {
       endDate,
       days: diffDays,
       reason: reason.trim(),
-      documentUrl: attachmentName || "supporting_document.pdf"
+      documentUrl: uploadedDocPath || attachmentName || "supporting_document.pdf"
     });
 
     setReason('');
     setAttachmentName('');
+    setUploadedDocPath('');
     setSuccessMsg('Leave application submitted successfully for faculty review!');
     setTimeout(() => setSuccessMsg(''), 4000);
   };
@@ -170,9 +172,15 @@ export const LeaveManagement = ({ setCurrentPath }) => {
                   type="file"
                   accept=".pdf,image/*"
                   className="hidden"
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const file = e.target.files?.[0];
-                    if (file) setAttachmentName(file.name);
+                    if (file) {
+                      setAttachmentName(file.name);
+                      const res = await uploadLeaveDocument(file);
+                      if (res?.success && res.path) {
+                        setUploadedDocPath(res.path);
+                      }
+                    }
                   }}
                 />
               </label>
