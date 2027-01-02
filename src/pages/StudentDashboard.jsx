@@ -75,6 +75,12 @@ export const StudentDashboard = ({ setCurrentPath }) => {
   });
   const [leaveSuccess, setLeaveSuccess] = useState(false);
 
+  // Assignment detail & submission modal state
+  const [selectedAssignment, setSelectedAssignment] = useState(null);
+  const [submittedAssignments, setSubmittedAssignments] = useState({});
+  const [submissionNote, setSubmissionNote] = useState('');
+  const [submissionFile, setSubmissionFile] = useState('');
+
   // Filter for Face Recognition verified lectures
   const faceVerifiedHistory = history.filter(h => h.isFaceVerified || h.takenBy?.includes('AI') || h.takenBy?.includes('Biometric'));
 
@@ -174,7 +180,7 @@ export const StudentDashboard = ({ setCurrentPath }) => {
               className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white font-bold text-xs shadow-md shadow-indigo-500/30 transition-all flex items-center gap-2 cursor-pointer active:scale-95"
             >
               <GraduationCap className="w-4 h-4 text-amber-300" />
-              <span>GTU Hall Ticket</span>
+              <span>Hall Ticket</span>
             </button>
             <button
               onClick={() => setCurrentPath('face-attendance')}
@@ -201,7 +207,7 @@ export const StudentDashboard = ({ setCurrentPath }) => {
         </div>
       </div>
 
-      {/* 2. GAMIFIED ATTENDANCE STREAKS & GTU BADGES */}
+      {/* 2. GAMIFIED ATTENDANCE STREAKS & BADGES */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-2xl bg-gradient-to-r from-orange-500/10 via-amber-500/10 to-transparent border border-orange-500/25 flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-orange-500/30">
@@ -234,7 +240,7 @@ export const StudentDashboard = ({ setCurrentPath }) => {
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-slate-900 text-sm">GTU Cleared</span>
+              <span className="font-extrabold text-slate-900 text-sm">Exam Cleared</span>
             </div>
             <p className="text-[11px] text-slate-500 font-medium">{totalAttendancePct}% ≥ 75.0% Pass</p>
           </div>
@@ -284,7 +290,7 @@ export const StudentDashboard = ({ setCurrentPath }) => {
               </div>
             </div>
             <p className="text-[11px] text-slate-400 mt-2">
-              GTU Mandatory Benchmark: 75.0%
+              Mandatory Benchmark: 75.0%
             </p>
           </div>
         </TiltCard3D>
@@ -366,11 +372,11 @@ export const StudentDashboard = ({ setCurrentPath }) => {
                   ? 'Attendance starts from 0.0%. Attend lectures or scan QR codes to build your record.'
                   : isEligible 
                     ? 'Safe cushion: You can miss up to 18 classes and stay above 75%.'
-                    : 'Must attend next classes consecutively to be eligible for GTU exams.'}
+                    : 'Must attend next classes consecutively to be eligible for exams.'}
               </p>
             </div>
             <p className="text-[11px] text-slate-400 mt-2">
-              Official GTU exam condonation threshold: 75.0%
+              Official exam condonation threshold: 75.0%
             </p>
           </div>
         </TiltCard3D>
@@ -382,7 +388,7 @@ export const StudentDashboard = ({ setCurrentPath }) => {
         {[
           { key: 'overview', label: 'Dashboard Overview', icon: LayoutGrid },
           { key: 'bunk-calc', label: 'Bunk Calculator', icon: Calculator, badge: 'Simulator' },
-          { key: 'hall-ticket', label: 'GTU Hall Ticket', icon: GraduationCap, badge: isEligible ? 'Cleared' : 'Warning' },
+          { key: 'hall-ticket', label: 'Hall Ticket', icon: GraduationCap, badge: isEligible ? 'Cleared' : 'Warning' },
           { key: 'attendance', label: 'My Attendance', icon: BarChart3 },
           { key: 'face-ai', label: 'Face Recognition', icon: ScanFace, badge: 'Live AI' },
           { key: 'resources', label: 'Curriculum & Notes', icon: BookOpen },
@@ -522,7 +528,7 @@ export const StudentDashboard = ({ setCurrentPath }) => {
                   <Calendar className="w-4 h-4 text-blue-600" />
                   <h3 className="font-bold text-sm text-slate-900">Today's Timetable</h3>
                 </div>
-                <span className="text-[11px] font-mono text-slate-400">GTU Term 2026</span>
+                <span className="text-[11px] font-mono text-slate-400">Academic Term 2026</span>
               </div>
 
               <div className="space-y-3">
@@ -606,11 +612,11 @@ export const StudentDashboard = ({ setCurrentPath }) => {
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <h2 className="text-lg font-bold text-slate-900">
-                  Semester 5 Curriculum Resources & GTU Question Bank
+                  Semester 5 Curriculum Resources & Question Bank
                 </h2>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Download verified faculty lecture notes, unit-wise question banks, and GTU previous year papers.
+                Download verified faculty lecture notes, unit-wise question banks, and previous year papers.
               </p>
             </div>
             <span className="text-xs font-mono font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
@@ -652,11 +658,11 @@ export const StudentDashboard = ({ setCurrentPath }) => {
                       <span>Lecture PPTs</span>
                     </button>
                     <button
-                      onClick={() => alert(`Opening GTU Previous 5-Year Question Papers for ${sub.shortName || sub.code}...`)}
+                      onClick={() => alert(`Opening Previous 5-Year Question Papers for ${sub.shortName || sub.code}...`)}
                       className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[11px] flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>GTU Exam Papers</span>
+                      <span>Exam Papers</span>
                     </button>
                   </div>
                 </div>
@@ -914,16 +920,20 @@ export const StudentDashboard = ({ setCurrentPath }) => {
               <h3 className="font-bold text-base text-slate-900">Academic Course Assignments</h3>
               <p className="text-xs text-slate-500">Track pending and submitted continuous evaluations</p>
             </div>
-            <span className="text-xs text-blue-600 font-semibold font-mono">GTU Continuous Evaluation</span>
+            <span className="text-xs text-blue-600 font-semibold font-mono">Continuous Evaluation</span>
           </div>
 
           <div className="space-y-3">
-            {assignments.map((asn) => {
-              const isPending = asn.status === 'PENDING';
+            {assignments.length === 0 ? (
+              <p className="text-xs text-slate-500 text-center py-8">No assignments uploaded yet.</p>
+            ) : assignments.map((asn) => {
+              const isSubmitted = Boolean(submittedAssignments[asn.id]) || (asn.status !== 'PENDING' && asn.status !== 'ACTIVE');
+              const isPending = !isSubmitted;
               return (
                 <div 
                   key={asn.id}
-                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-slate-300 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  onClick={() => setSelectedAssignment(asn)}
+                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs cursor-pointer"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -931,48 +941,136 @@ export const StudentDashboard = ({ setCurrentPath }) => {
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         isPending ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
                       }`}>
-                        {asn.status}
+                        {submittedAssignments[asn.id] ? 'SUBMITTED' : asn.status}
                       </span>
                     </div>
                     <p className="text-slate-500 text-[11px]">
-                      {asn.subject} • Faculty: {asn.faculty}
+                      {asn.subject} • Faculty: {asn.faculty || asn.facultyName || 'Faculty'}
                     </p>
+                    {(asn.description || asn.instructions) && (
+                      <p className="text-slate-600 text-[11px]">{asn.description || asn.instructions}</p>
+                    )}
                     <div className="flex flex-wrap items-center gap-3 text-slate-400 text-[11px] font-mono">
-                      <span>Due: {asn.dueDate}</span>
+                      <span>Due: {asn.dueDate || 'TBA'}</span>
                       <span>•</span>
                       <span>Max Points: {asn.points || 20}</span>
                     </div>
-                    {asn.attachmentName && (
-                      <div className="pt-1 flex items-center gap-2">
-                        <button
-                          onClick={() => alert(`Downloading assignment brief: ${asn.attachmentName}`)}
-                          className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium text-[11px] flex items-center gap-1 transition-colors cursor-pointer"
-                        >
-                          <Download className="w-3 h-3" />
-                          <span>{asn.attachmentName}</span>
-                        </button>
-                      </div>
-                    )}
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {isPending ? (
-                      <button 
-                        onClick={() => alert(`Submission portal opened for: "${asn.title}". File upload confirmed!`)}
-                        className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
-                      >
-                        Submit Assignment
-                      </button>
-                    ) : (
-                      <span className="font-bold text-emerald-700 font-mono text-xs px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200">
-                        Grade: {asn.grade || 'Submitted'}
-                      </span>
-                    )}
+                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAssignment(asn)}
+                      className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer"
+                    >
+                      {isPending ? 'Open Assignment' : 'View Submission'}
+                    </button>
                   </div>
                 </div>
               );
             })}
           </div>
+
+          {/* ASSIGNMENT DETAIL & SUBMISSION MODAL */}
+          {selectedAssignment && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+              <div className="bg-white rounded-3xl p-6 sm:p-7 max-w-lg w-full shadow-2xl border border-slate-200 relative space-y-4">
+                <button
+                  type="button"
+                  onClick={() => setSelectedAssignment(null)}
+                  className="absolute top-5 right-5 p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+
+                <div>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 uppercase">
+                    {selectedAssignment.subject}
+                  </span>
+                  <h3 className="text-lg font-bold text-slate-900 mt-2">{selectedAssignment.title}</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Faculty: <strong>{selectedAssignment.faculty || selectedAssignment.facultyName || 'Faculty'}</strong> • Due: <span className="font-mono">{selectedAssignment.dueDate || 'TBA'}</span> • Max Points: <strong>{selectedAssignment.points || 20}</strong>
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5">
+                  <p className="font-bold text-slate-900">Instructions / Brief</p>
+                  <p className="leading-relaxed">
+                    {selectedAssignment.description || selectedAssignment.instructions || 'Complete and submit the assignment before the due date.'}
+                  </p>
+                  {selectedAssignment.attachmentName && (
+                    <p className="text-[11px] text-blue-700 font-mono pt-1">
+                      Attachment: {selectedAssignment.attachmentName}
+                    </p>
+                  )}
+                </div>
+
+                {submittedAssignments[selectedAssignment.id] ? (
+                  <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-1">
+                    <p className="font-bold flex items-center gap-1.5">
+                      <Check className="w-4 h-4 text-emerald-600" />
+                      Assignment Submitted
+                    </p>
+                    <p className="text-emerald-700">
+                      File: {submittedAssignments[selectedAssignment.id].file || 'submission.pdf'} • {submittedAssignments[selectedAssignment.id].submittedAt}
+                    </p>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setSubmittedAssignments((prev) => ({
+                        ...prev,
+                        [selectedAssignment.id]: {
+                          file: submissionFile || 'assignment_submission.pdf',
+                          note: submissionNote,
+                          submittedAt: new Date().toLocaleString()
+                        }
+                      }));
+                      setSubmissionNote('');
+                      setSubmissionFile('');
+                    }}
+                    className="space-y-3 text-xs"
+                  >
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Attach Submission File</label>
+                      <input
+                        type="file"
+                        accept=".pdf,.doc,.docx,.zip,image/*"
+                        onChange={(e) => setSubmissionFile(e.target.files?.[0]?.name || '')}
+                        className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold hover:file:bg-blue-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">Notes (Optional)</label>
+                      <textarea
+                        rows={2}
+                        value={submissionNote}
+                        onChange={(e) => setSubmissionNote(e.target.value)}
+                        placeholder="Add any notes for your faculty..."
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-800"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAssignment(null)}
+                        className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer"
+                      >
+                        Close
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm cursor-pointer"
+                      >
+                        Submit Assignment
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1036,7 +1134,7 @@ export const StudentDashboard = ({ setCurrentPath }) => {
             </button>
 
             <h3 className="text-base font-bold text-slate-900 mb-1">Apply for Student Leave</h3>
-            <p className="text-xs text-slate-500 mb-4">Official GTU medical or duty leave application submission</p>
+            <p className="text-xs text-slate-500 mb-4">Official medical or duty leave application submission</p>
 
             {leaveSuccess ? (
               <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-center space-y-2">
@@ -1113,7 +1211,7 @@ export const StudentDashboard = ({ setCurrentPath }) => {
         onNavigate={setCurrentPath}
       />
 
-      {/* GTU Examination Hall Ticket & Admit Card Modal */}
+      {/* Examination Hall Ticket & Admit Card Modal */}
       <GTUHallTicketModal
         isOpen={hallTicketOpen}
         onClose={() => setHallTicketOpen(false)}

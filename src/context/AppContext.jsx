@@ -186,8 +186,14 @@ export const AppProvider = ({ children }) => {
       }
 
       const mapped = mapProfileToAppUser(authUser, profile);
-      setCurrentUser(mapped);
-      return mapped;
+      const savedFacePhoto = getFacePhotoForUser(mapped);
+      const enriched = {
+        ...mapped,
+        avatar: mapped.avatar || savedFacePhoto || '',
+        ...(savedFacePhoto ? { facePhoto: savedFacePhoto, faceRegistered: true } : {}),
+      };
+      setCurrentUser(enriched);
+      return enriched;
     } catch (err) {
       console.warn('Error loading user profile:', err);
       const fallback = mapProfileToAppUser(authUser, null);
@@ -405,6 +411,14 @@ export const AppProvider = ({ children }) => {
   // Fetch live data from Supabase whenever authenticated user changes (no silent mock fallback)
   const refreshData = async () => {
     if (!currentUser || !supabaseService.isAvailable()) return;
+    if (supabase) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token && (currentUser?.authMode === 'face' || currentUser?.authMode === 'qr')) {
+        setDataError(null);
+        setDataLoading(false);
+        return;
+      }
+    }
     setDataLoading(true);
     setDataError(null);
     const { data, error } = await supabaseService.fetchInitialData();
@@ -708,6 +722,28 @@ export const AppProvider = ({ children }) => {
     localStorage.setItem('ljp_faculty_punch_ins', JSON.stringify(facultyPunchIns));
   }, [facultyPunchIns]);
 
+  const getFacePhotoForUser = (userObj) => {
+    if (!userObj) return '';
+    const dsById = userObj.id ? faceDataset[userObj.id] : null;
+    const dsByRoll = userObj.rollNo ? faceDataset[userObj.rollNo] : null;
+    const fpById = userObj.id ? faceProfiles[userObj.id] : null;
+    const regUsers = safeReadLocalJson(REGISTERED_USERS_KEY, []);
+    const regMatch = regUsers.find(
+      (u) =>
+        (userObj.id && u?.id === userObj.id) ||
+        (userObj.rollNo && u?.rollNo?.toLowerCase() === userObj.rollNo.toLowerCase()) ||
+        (userObj.email && u?.email?.toLowerCase() === userObj.email.toLowerCase())
+    );
+    return (
+      dsById?.photos?.[0] ||
+      dsByRoll?.photos?.[0] ||
+      fpById?.facePhoto ||
+      regMatch?.facePhoto ||
+      regMatch?.avatar ||
+      ''
+    );
+  };
+
   const enrollFaceProfile = (userId, profileData) => {
     setFaceProfiles(prev => ({
       ...prev,
@@ -809,6 +845,24 @@ export const AppProvider = ({ children }) => {
         }
       };
     });
+    if (
+      photoDataUrl &&
+      currentUser &&
+      (currentUser.id === studentId ||
+        (currentUser.rollNo && currentUser.rollNo === studentId) ||
+        (student?.email && currentUser.email?.toLowerCase() === student.email.toLowerCase()))
+    ) {
+      setCurrentUser(prev =>
+        prev
+          ? {
+              ...prev,
+              facePhoto: photoDataUrl,
+              avatar: prev.avatar || photoDataUrl,
+              faceRegistered: true
+            }
+          : prev
+      );
+    }
   };
 
   const removeFaceFromDataset = (studentId, photoIndex = 0) => {
@@ -1141,6 +1195,19 @@ export const AppProvider = ({ children }) => {
           faceDescriptor,
         });
         addFaceToDataset(mapped.id, facePhoto, faceDescriptor);
+
+        try {
+          const existingReg = safeReadLocalJson(REGISTERED_USERS_KEY, []);
+          const filteredReg = existingReg.filter(
+            (u) => u.email?.toLowerCase() !== mapped.email?.toLowerCase()
+          );
+          localStorage.setItem(
+            REGISTERED_USERS_KEY,
+            JSON.stringify([{ ...mapped, facePhoto, faceDescriptor, faceRegistered: true }, ...filteredReg])
+          );
+        } catch (e) {
+          console.warn('Could not cache Face ID user locally:', e);
+        }
       }
 
       return { success: true, user: mapped };
@@ -1190,6 +1257,44 @@ export const AppProvider = ({ children }) => {
     };
 
     registeredUsers.forEach(addCandidate);
+
+    // Also include enrolled faces from faceProfiles, faceDataset, and roster
+    Object.entries(faceProfiles || {}).forEach(([pid, prof]) => {
+      if (!prof) return;
+      const rosterMatch = (roster || []).find(
+        (r) => r.id === pid || r.rollNo === prof.rollNo
+      );
+      const email = prof.email || rosterMatch?.email || (pid === 'usr_student_1' ? 'student.ljp@gmail.com' : null);
+      if (!email) return;
+      addCandidate({
+        id: pid,
+        name: prof.name || rosterMatch?.name || 'Student',
+        email,
+        role: prof.role || 'STUDENT',
+        rollNo: prof.rollNo || rosterMatch?.rollNo || '',
+        biometricHash: prof.biometricHash,
+        faceDescriptor: prof.faceDescriptor,
+      });
+    });
+
+    Object.entries(faceDataset || {}).forEach(([did, ds]) => {
+      if (!ds) return;
+      const rosterMatch = (roster || []).find(
+        (r) => r.id === did || r.rollNo === did
+      );
+      const email = rosterMatch?.email || (did === 'std_4' || did === 'usr_student_1' ? 'student.ljp@gmail.com' : null);
+      if (!email) return;
+      addCandidate({
+        id: rosterMatch?.id || did,
+        name: rosterMatch?.name?.replace(' (You)', '') || 'Student',
+        email,
+        role: 'STUDENT',
+        rollNo: rosterMatch?.rollNo || did,
+        facePhoto: ds.photos?.[0],
+        faceDescriptor: ds.faceDescriptor,
+      });
+    });
+
     return Array.from(byEmail.values());
   };
 
@@ -1317,8 +1422,12 @@ export const AppProvider = ({ children }) => {
       };
     }
 
+    const facePhoto = matched.facePhoto || getFacePhotoForUser(matched);
     const authenticatedUser = {
       ...matched,
+      avatar: matched.avatar || facePhoto || '',
+      ...(facePhoto ? { facePhoto } : {}),
+      authMode: 'face',
       lastFaceLoginAt: new Date().toISOString(),
       ...(confidence ? { lastFaceConfidence: confidence } : {})
     };
@@ -1399,6 +1508,7 @@ export const AppProvider = ({ children }) => {
 
     const authenticatedUser = {
       ...matched,
+      authMode: 'qr',
       authQrToken: buildUserAuthQrToken(matched)
     };
     persistUserSession(authenticatedUser, rememberMe);
@@ -1653,11 +1763,21 @@ export const AppProvider = ({ children }) => {
 
   // Apply Leave
   const applyLeave = async (data) => {
+    const applicantRole =
+      currentUser?.role === 'FACULTY'
+        ? 'FACULTY'
+        : currentUser?.role === 'ADMIN'
+          ? 'ADMIN'
+          : 'STUDENT';
     const newLeave = {
       id: "lv_" + Date.now(),
       studentId: currentUser?.id || "",
-      studentName: currentUser?.name || "Student",
-      rollNo: currentUser?.rollNo || "",
+      studentName: currentUser?.name || (applicantRole === 'FACULTY' ? "Faculty" : "Student"),
+      rollNo:
+        applicantRole === 'FACULTY'
+          ? (currentUser?.department || "FACULTY")
+          : (currentUser?.rollNo || ""),
+      applicantRole,
       type: data.type,
       startDate: data.startDate,
       endDate: data.endDate,
@@ -1670,10 +1790,21 @@ export const AppProvider = ({ children }) => {
     };
 
     if (supabaseService.isAvailable()) {
-      const res = await supabaseService.applyLeave(newLeave);
-      if (!res.success) {
-        setDataError(res.error);
-        return null;
+      let hasSession = false;
+      if (supabase) {
+        const { data: { session } } = await supabase.auth.getSession();
+        hasSession = Boolean(session?.user?.id);
+        if (hasSession) {
+          newLeave.studentId = session.user.id;
+        }
+      }
+
+      if (hasSession || (currentUser?.authMode !== 'face' && currentUser?.authMode !== 'qr')) {
+        const res = await supabaseService.applyLeave(newLeave);
+        if (!res.success) {
+          setDataError(res.error);
+          return null;
+        }
       }
     }
 
@@ -1819,7 +1950,15 @@ export const AppProvider = ({ children }) => {
     if (imageDataUrl) {
       addFaceToDataset(currentUser.id, imageDataUrl, descriptor);
     }
-    setCurrentUser((prev) => (prev ? { ...prev, faceRegistered: true } : prev));
+    setCurrentUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            faceRegistered: true,
+            ...(imageDataUrl ? { facePhoto: imageDataUrl, avatar: prev.avatar || imageDataUrl } : {}),
+          }
+        : prev
+    );
     return { success: true };
   };
 

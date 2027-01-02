@@ -258,7 +258,7 @@ export const INITIAL_LEAVES = [
 export const ANNOUNCEMENTS = [
   {
     id: "anc_1",
-    title: "Mandatory 75% Attendance GTU Eligibility Notice",
+    title: "Mandatory 75% Attendance Eligibility Notice",
     date: "24 Oct 2026",
     category: "Academic",
     priority: "HIGH",
@@ -448,7 +448,7 @@ export const SYSTEM_ACTIVITIES = [
   { id: "act_2", time: "10:30 AM", user: "Dr. Anjali Mehta", event: "Class session opened for CN (Classroom 405)", status: "INFO" },
   { id: "act_3", time: "09:35 AM", user: "AI Engine", event: "Multi-face batch recognition matched 10 students in Lab 302", status: "SUCCESS" },
   { id: "act_4", time: "08:58 AM", user: "Security Gateway", event: "Presentation-attack spoofing attempt blocked at Gate 2 (Photo print detected)", status: "WARNING" },
-  { id: "act_5", time: "08:50 AM", user: "Admin System", event: "Daily GTU attendance ledger synchronized to database", status: "SUCCESS" }
+  { id: "act_5", time: "08:50 AM", user: "Admin System", event: "Daily attendance ledger synchronized to database", status: "SUCCESS" }
 ];
 
 export const FACE_FAILURE_LOGS = [

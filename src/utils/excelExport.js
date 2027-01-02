@@ -205,7 +205,7 @@ export const buildAttendanceXlsxParts = ({
     'Gmail Address',
     'Avg Attendance (%)',
     'Session Status',
-    'GTU Eligibility'
+    'Exam Eligibility'
   ];
   sheetRows.push(
     `<row r="5" ht="24" customHeight="1">${headers.map((h, idx) => inlineCell(idx, 5, h, 3)).join('')}</row>`

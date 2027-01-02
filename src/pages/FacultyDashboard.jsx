@@ -53,7 +53,8 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
     toggleStudentStatus,
     bulkSetStatus,
     saveAttendanceSession,
-    leaves, 
+    leaves,
+    applyLeave,
     reviewLeave, 
     history, 
     schedule, 
@@ -111,6 +112,36 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
   const [isWarningNoticeOpen, setIsWarningNoticeOpen] = useState(false);
   const [selectedDefaulter, setSelectedDefaulter] = useState(null);
 
+  // Faculty Leave Application State (goes directly to Admin Panel)
+  const [facultyLeaveForm, setFacultyLeaveForm] = useState({
+    type: 'Casual Leave',
+    startDate: new Date().toISOString().split('T')[0],
+    endDate: new Date().toISOString().split('T')[0],
+    reason: ''
+  });
+  const [facultyLeaveSuccess, setFacultyLeaveSuccess] = useState(false);
+
+  const handleFacultyLeaveSubmit = async (e) => {
+    e.preventDefault();
+    if (!facultyLeaveForm.reason.trim()) return;
+    const start = new Date(facultyLeaveForm.startDate);
+    const end = new Date(facultyLeaveForm.endDate);
+    const days = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1);
+    const created = await applyLeave({
+      type: facultyLeaveForm.type,
+      startDate: facultyLeaveForm.startDate,
+      endDate: facultyLeaveForm.endDate,
+      days,
+      reason: facultyLeaveForm.reason.trim(),
+      documentUrl: 'faculty_leave_request.pdf'
+    });
+    if (created) {
+      setFacultyLeaveSuccess(true);
+      setFacultyLeaveForm((prev) => ({ ...prev, reason: '' }));
+      setTimeout(() => setFacultyLeaveSuccess(false), 3500);
+    }
+  };
+
   // Defaulters list (<75%)
   const defaulterStudents = roster.filter(s => Number(s.attendanceRate) < 75);
   const exemplaryStudents = roster.filter(s => Number(s.attendanceRate) >= 85);
@@ -123,12 +154,16 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
 
   const facultyHistory = history.filter(h => h.takenBy?.toLowerCase() === currentUser?.name?.toLowerCase() || (currentUser?.name && h.takenBy?.includes(currentUser.name)));
   const todayLecturesCount = isNewFaculty ? 0 : schedule.filter(s => s.type !== 'Break').length;
-  const facultyPendingLeaves = isNewFaculty ? 0 : leaves.filter(l => l.status === 'PENDING').length;
-  const avgClassAttendance = isNewFaculty 
+  const studentLeaves = leaves.filter(l => (l.applicantRole || 'STUDENT') === 'STUDENT');
+  const pendingLeaves = studentLeaves.filter(l => l.status === 'PENDING');
+  const myFacultyLeaves = leaves.filter(
+    l => l.applicantRole === 'FACULTY' && (l.studentId === currentUser?.id || l.studentName === currentUser?.name)
+  );
+  const facultyPendingLeaves = pendingLeaves.length;
+  const avgClassAttendance = isNewFaculty
     ? (facultyHistory.length > 0 ? (facultyHistory.reduce((acc, h) => acc + (Number(h.percentage) || 0), 0) / facultyHistory.length).toFixed(1) : "0.0")
     : "87.5";
 
-  const pendingLeaves = isNewFaculty ? [] : leaves.filter(l => l.status === 'PENDING');
   const todayClasses = isNewFaculty ? [] : schedule.filter(s => s.type !== 'Break');
   const activeSubjectObj =
     subjects.find(s => s.id === selectedSubjectForScan) ||
@@ -372,7 +407,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
             </div>
             <p className={`text-xs font-medium mt-2 flex items-center gap-1 ${Number(avgClassAttendance) >= 75 ? 'text-emerald-600' : 'text-slate-500'}`}>
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>{isNewFaculty ? (facultyHistory.length > 0 ? 'Live class average calculated' : 'Starting from 0.0% (No sessions conducted yet)') : 'Well above 75% GTU benchmark'}</span>
+              <span>{isNewFaculty ? (facultyHistory.length > 0 ? 'Live class average calculated' : 'Starting from 0.0% (No sessions conducted yet)') : 'Well above 75% benchmark'}</span>
             </p>
           </div>
         </TiltCard3D>
@@ -386,7 +421,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
           { key: 'timetable', label: 'Master Timetable', icon: Calendar, count: schedule.length },
           { key: 'assignments', label: 'Upload Assignments', icon: Upload, count: assignments.length },
           { key: 'analytics', label: 'Class Analytics & Trends', icon: BarChart2 },
-          { key: 'defaulters', label: 'GTU Defaulters & Notices', icon: AlertTriangle, count: defaulterStudents.length, alert: true },
+          { key: 'defaulters', label: 'Defaulters & Notices', icon: AlertTriangle, count: defaulterStudents.length, alert: true },
           { key: 'ai-assistant', label: 'AI Student Assistant', icon: Sparkles, count: defaulterStudents.length },
           { key: 'attendance', label: 'Attendance Management', icon: CalendarCheck },
           { key: 'students', label: 'Enrolled Student List', icon: Users, count: roster.length },
@@ -602,12 +637,40 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
               </div>
             </div>
 
-            {/* Class Attendance Health & GTU Risk Distribution */}
+            {/* Admin Announcements Card */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <h3 className="font-bold text-sm text-slate-900">Institute Announcements</h3>
+                <span className="text-[11px] font-semibold text-indigo-600">{announcements.length} Active</span>
+              </div>
+              {announcements.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-4">No announcements published yet.</p>
+              ) : (
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {announcements.slice(0, 5).map((anc) => (
+                    <div key={anc.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900">{anc.title}</span>
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                          anc.priority === 'HIGH' ? 'bg-rose-100 text-rose-800' : 'bg-indigo-100 text-indigo-800'
+                        }`}>
+                          {anc.priority || 'NORMAL'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600">{anc.content}</p>
+                      <p className="text-[10px] text-slate-400 font-mono">{anc.category} • {anc.date}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Class Attendance Health & Risk Distribution */}
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                   <Activity className="w-4 h-4 text-emerald-600" />
-                  <span>GTU Attendance Compliance Health</span>
+                  <span>Attendance Compliance Health</span>
                 </h3>
                 <span className="text-[10px] uppercase font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
                   {roster.length} Students
@@ -654,7 +717,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
 
               <div className="pt-2 flex items-center justify-between border-t border-slate-100">
                 <span className="text-[11px] text-slate-500">
-                  {defaulterStudents.length} students face GTU exam debarment
+                  {defaulterStudents.length} students face exam debarment
                 </span>
                 <button
                   onClick={() => setActiveTab('defaulters')}
@@ -946,7 +1009,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
               <div>
                 <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                   <BarChart2 className="w-5 h-5 text-indigo-600" />
-                  <span>Class Attendance Analytics & GTU Performance Correlation</span>
+                  <span>Class Attendance Analytics & Performance Correlation</span>
                 </h2>
                 <p className="text-xs text-slate-500">Semester 5 Information Technology • Class A (ADA, CN, SE, WP)</p>
               </div>
@@ -962,7 +1025,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
                 <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Class Average</span>
                 <div className="text-2xl font-extrabold text-slate-900 mt-1">{avgClassAttendance}%</div>
-                <span className="text-[10px] text-emerald-600 font-medium">GTU threshold: 75.0%</span>
+                <span className="text-[10px] text-emerald-600 font-medium">Minimum threshold: 75.0%</span>
               </div>
 
               <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
@@ -1024,19 +1087,19 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
         </div>
       )}
 
-      {/* TAB: GTU DEFAULTERS & NOTICES */}
+      {/* TAB: DEFAULTERS & NOTICES */}
       {activeTab === 'defaulters' && (
         <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-900">GTU Defaulter Management & Formal Notices</h2>
+                <h2 className="text-lg font-bold text-slate-900">Defaulter Management & Formal Notices</h2>
                 <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">
                   {defaulterStudents.length} Students Critical
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Students below GTU mandatory 75% threshold (Ordinance 11.2). Generate official warning letters and parent alerts.
+                Students below mandatory 75% threshold (Ordinance 11.2). Generate official warning letters and parent alerts.
               </p>
             </div>
 
@@ -1051,7 +1114,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
-                <span>Generate Official GTU Notice</span>
+                <span>Generate Official Notice</span>
               </button>
             </div>
           </div>
@@ -1104,7 +1167,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
                       className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-900 font-bold text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <FileText className="w-3.5 h-3.5 text-rose-600" />
-                      <span>Issue GTU Notice</span>
+                      <span>Issue Notice</span>
                     </button>
                   </div>
                 </div>
@@ -1296,7 +1359,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-bold text-base text-slate-900">Export Subject Attendance Reports</h3>
-              <p className="text-xs text-slate-500">Download GTU compliant attendance registers</p>
+              <p className="text-xs text-slate-500">Download compliant attendance registers</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -1326,6 +1389,169 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
                   <span className="font-mono font-bold text-slate-900">{st.status} ({st.attendanceRate}%)</span>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB E2: LEAVE APPROVALS & FACULTY LEAVE APPLICATION */}
+      {activeTab === 'leaves' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Student Leave Approvals */}
+          <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Student Leave Requests</h3>
+                <p className="text-xs text-slate-500">Student leaves sent to Faculty & Admin for approval</p>
+              </div>
+              <span className="text-xs bg-amber-100 text-amber-800 font-bold px-2.5 py-1 rounded-full">
+                {pendingLeaves.length} Pending
+              </span>
+            </div>
+
+            {studentLeaves.length === 0 ? (
+              <p className="text-xs text-slate-500 text-center py-8">No student leave requests found.</p>
+            ) : (
+              <div className="space-y-3">
+                {studentLeaves.map((lv) => (
+                  <div key={lv.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 text-xs space-y-2">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="font-bold text-slate-900 text-sm">{lv.studentName}</p>
+                        <p className="text-[11px] text-slate-500 font-mono">Roll: {lv.rollNo || 'Student'} • {lv.type}</p>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                        lv.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' :
+                        lv.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {lv.status}
+                      </span>
+                    </div>
+                    <p className="text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100 italic">"{lv.reason}"</p>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[11px] text-slate-400 font-mono">
+                        {lv.startDate} to {lv.endDate} ({lv.days} {lv.days === 1 ? 'Day' : 'Days'})
+                      </span>
+                      {lv.status === 'PENDING' ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => reviewLeave(lv.id, 'APPROVED')}
+                            className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] cursor-pointer"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => reviewLeave(lv.id, 'REJECTED')}
+                            className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] cursor-pointer"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      ) : (
+                        lv.reviewedBy && <span className="text-[11px] text-slate-500">Reviewed by {lv.reviewedBy}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Faculty Leave Application -> Admin Approval */}
+          <div className="lg:col-span-5 space-y-5">
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+              <div className="pb-3 border-b border-slate-100">
+                <h3 className="font-bold text-base text-slate-900">Apply for Faculty Leave</h3>
+                <p className="text-xs text-slate-500">Sent directly to Admin Panel for approval or rejection</p>
+              </div>
+
+              {facultyLeaveSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+                  Faculty leave request sent to Admin Panel!
+                </div>
+              )}
+
+              <form onSubmit={handleFacultyLeaveSubmit} className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Leave Type</label>
+                  <select
+                    value={facultyLeaveForm.type}
+                    onChange={(e) => setFacultyLeaveForm({ ...facultyLeaveForm, type: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
+                  >
+                    <option value="Casual Leave">Casual Leave</option>
+                    <option value="Medical Leave">Medical Leave</option>
+                    <option value="Duty Leave (Conference / Exam)">Duty Leave (Conference / Exam)</option>
+                    <option value="Academic Leave">Academic Leave</option>
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold text-slate-600 mb-1">From Date</label>
+                    <input
+                      type="date"
+                      value={facultyLeaveForm.startDate}
+                      onChange={(e) => setFacultyLeaveForm({ ...facultyLeaveForm, startDate: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono text-slate-800"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-600 mb-1">To Date</label>
+                    <input
+                      type="date"
+                      value={facultyLeaveForm.endDate}
+                      onChange={(e) => setFacultyLeaveForm({ ...facultyLeaveForm, endDate: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-mono text-slate-800"
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Reason</label>
+                  <textarea
+                    rows={3}
+                    placeholder="Reason for leave..."
+                    value={facultyLeaveForm.reason}
+                    onChange={(e) => setFacultyLeaveForm({ ...facultyLeaveForm, reason: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-800"
+                    required
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-colors cursor-pointer"
+                >
+                  Submit Faculty Leave to Admin
+                </button>
+              </form>
+            </div>
+
+            <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
+              <h4 className="font-bold text-sm text-slate-900">My Faculty Leave Requests</h4>
+              {myFacultyLeaves.length === 0 ? (
+                <p className="text-xs text-slate-500">No faculty leaves applied yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {myFacultyLeaves.map((lv) => (
+                    <div key={lv.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-900">{lv.type}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          lv.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' :
+                          lv.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {lv.status}
+                        </span>
+                      </div>
+                      <p className="text-slate-600">{lv.reason}</p>
+                      <p className="text-[10px] text-slate-400 font-mono">
+                        {lv.startDate} to {lv.endDate} {lv.reviewedBy ? `• By ${lv.reviewedBy}` : '• Awaiting Admin'}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1394,7 +1620,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
         </div>
       )}
 
-      {/* 7. GTU OFFICIAL WARNING NOTICE MODAL */}
+      {/* 7. OFFICIAL WARNING NOTICE MODAL */}
       <GTUWarningNoticeModal
         isOpen={isWarningNoticeOpen}
         onClose={() => setIsWarningNoticeOpen(false)}

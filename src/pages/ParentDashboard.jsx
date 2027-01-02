@@ -97,7 +97,7 @@ export const ParentDashboard = ({ setCurrentPath }) => {
               {overallAttendancePercentage}%
             </span>
             <span className="block text-[11px] text-white/90 mt-1 font-semibold">
-              {isEligible ? '✓ Above 75% GTU Criteria' : '⚠️ Below Mandatory 75%'}
+              {isEligible ? '✓ Above 75% Criteria' : '⚠️ Below Mandatory 75%'}
             </span>
           </div>
         </div>
@@ -204,11 +204,11 @@ export const ParentDashboard = ({ setCurrentPath }) => {
               {isEligible ? <ShieldCheck className="w-6 h-6 text-emerald-600 shrink-0" /> : <AlertTriangle className="w-6 h-6 text-rose-600 shrink-0" />}
               <div className="text-xs">
                 <p className="font-bold">
-                  {isEligible ? 'GTU Academic Eligibility Status: Satisfactory (85.6%)' : 'Action Required: Attendance Deficiency Warning'}
+                  {isEligible ? 'Academic Eligibility Status: Satisfactory (85.6%)' : 'Action Required: Attendance Deficiency Warning'}
                 </p>
                 <p className="text-[11px] text-slate-600 mt-0.5">
                   {isEligible 
-                    ? 'Shah Dhairya is eligible to appear for the upcoming GTU Semester 5 final examinations.'
+                    ? 'Shah Dhairya is eligible to appear for the upcoming Semester 5 final examinations.'
                     : 'Attendance is below 75%. Please ensure your ward attends upcoming lectures or submits medical proof.'}
                 </p>
               </div>
@@ -228,7 +228,7 @@ export const ParentDashboard = ({ setCurrentPath }) => {
                 <h2 className="text-base font-bold text-slate-900">Ward Subject-Wise Attendance Breakdown</h2>
                 <p className="text-xs text-slate-500">Continuous evaluation of lectures conducted vs attended</p>
               </div>
-              <span className="text-xs font-mono text-slate-400">GTU Benchmark: 75%</span>
+              <span className="text-xs font-mono text-slate-400">Benchmark: 75%</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -377,7 +377,7 @@ export const ParentDashboard = ({ setCurrentPath }) => {
               <p className="text-xs text-slate-500">Official mid-semester and continuous evaluation marks</p>
             </div>
             <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full">
-              GTU Term 2026
+              Academic Term 2026
             </span>
           </div>
 

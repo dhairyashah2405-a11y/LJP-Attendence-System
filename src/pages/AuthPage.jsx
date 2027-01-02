@@ -1017,7 +1017,7 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
                   />
                   <span>Remember me</span>
                 </label>
-                <span className="text-[11px] text-slate-500 font-mono">GTU Term 2026</span>
+                <span className="text-[11px] text-slate-500 font-mono">Academic Term 2026</span>
               </div>
             )}
 
@@ -1212,7 +1212,7 @@ export const AuthPage = ({ onLoginSuccess, initialRole = 'STUDENT' }) => {
 
       {/* Minimalist Footer */}
       <div className="relative z-10 text-center text-[11px] text-slate-500 pt-4">
-        <span>L.J. Polytechnic (LJP), Ahmedabad • GTU Affiliated</span>
+        <span>L.J. Polytechnic (LJP), Ahmedabad • Smart Campus Portal</span>
       </div>
     </div>
   );

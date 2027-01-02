@@ -132,6 +132,7 @@ export const supabaseService = {
         studentId: l.student_id,
         studentName: l.student_name,
         rollNo: l.roll_no,
+        applicantRole: l.applicant_role || (l.roll_no === 'FACULTY' ? 'FACULTY' : 'STUDENT'),
         startDate: l.start_date,
         endDate: l.end_date,
         documentUrl: l.document_url,
@@ -162,6 +163,7 @@ export const supabaseService = {
       const assignments = (assignmentsRes.data || []).map((a) => ({
         ...a,
         dueDate: a.due_date,
+        faculty: a.faculty_name || 'Faculty',
         facultyName: a.faculty_name,
         facultyEmail: a.faculty_email,
       }));
@@ -260,11 +262,16 @@ export const supabaseService = {
   async applyLeave(leave) {
     if (!this.isAvailable()) return { success: false, error: 'Supabase is not configured.' };
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user?.id) {
+        return { success: false, error: 'No active Supabase session. Please Sign In with Email/Password or Google.' };
+      }
       const { error } = await supabase.from('leaves').insert([{
         id: leave.id,
-        student_id: leave.studentId,
+        student_id: session.user.id,
         student_name: leave.studentName,
         roll_no: leave.rollNo,
+        applicant_role: leave.applicantRole || 'STUDENT',
         type: leave.type,
         start_date: leave.startDate,
         end_date: leave.endDate,
@@ -540,7 +547,7 @@ export const supabaseService = {
         code: asn.code || '',
         department: asn.department || 'Information Technology',
         due_date: asn.dueDate || '',
-        description: asn.description || '',
+        description: asn.description || asn.instructions || '',
         status: asn.status || 'ACTIVE',
         faculty_name: asn.facultyName || '',
         faculty_email: asn.facultyEmail || '',

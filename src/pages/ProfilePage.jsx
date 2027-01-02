@@ -338,16 +338,16 @@ export const ProfilePage = ({ setCurrentPath }) => {
               <p className="text-[11px] text-slate-400 mt-1">Institutional assigned academic roll call</p>
             </div>
 
-            {/* Card 2: GTU Enrollment No */}
+            {/* Card 2: Enrollment No */}
             <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:border-indigo-200 transition-all">
               <div className="flex items-center gap-2 text-slate-500 text-xs font-bold uppercase tracking-wider">
                 <BookOpen className="w-4 h-4 text-indigo-600" />
-                <span>GTU Enrollment No</span>
+                <span>Enrollment No</span>
               </div>
               <p className="text-xl font-bold font-mono text-slate-900 mt-2">
                 {currentUser.enrollmentNo || '210410116042'}
               </p>
-              <p className="text-[11px] text-slate-400 mt-1">Gujarat Technological University Registration</p>
+              <p className="text-[11px] text-slate-400 mt-1">L.J. Polytechnic Registration</p>
             </div>
 
             {/* Card 3: Contact Phone */}

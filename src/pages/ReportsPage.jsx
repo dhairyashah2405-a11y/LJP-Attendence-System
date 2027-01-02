@@ -69,7 +69,7 @@ export const ReportsPage = ({ setCurrentPath }) => {
               <span>Attendance Reports & Audit Logs</span>
             </h1>
             <p className="text-xs text-slate-500">
-              Export certified GTU attendance records, student percentages, and deficiency logs
+              Export certified attendance records, student percentages, and deficiency logs
             </p>
           </div>
         </div>
@@ -175,7 +175,7 @@ export const ReportsPage = ({ setCurrentPath }) => {
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-bold text-slate-900">Current Semester 5 IT-A Eligibility Roster</h2>
-              <p className="text-[11px] text-slate-400">Full audit table with GTU 75% cutoff indicator (Faculty Restricted)</p>
+              <p className="text-[11px] text-slate-400">Full audit table with 75% cutoff indicator (Faculty Restricted)</p>
             </div>
             <button
               onClick={handleExportCSV}
@@ -193,7 +193,7 @@ export const ReportsPage = ({ setCurrentPath }) => {
                   <th className="py-3 px-4">Student Name</th>
                   <th className="py-3 px-4">Registered Gmail</th>
                   <th className="py-3 px-4 text-center">Avg Attendance</th>
-                  <th className="py-3 px-4 text-right">GTU Eligibility</th>
+                  <th className="py-3 px-4 text-right">Exam Eligibility</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -229,16 +229,16 @@ export const ReportsPage = ({ setCurrentPath }) => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                {currentUser?.role === 'PARENT' ? "Ward's GTU Examination Eligibility Status" : "Your GTU Examination Eligibility Status"}
+                {currentUser?.role === 'PARENT' ? "Ward's Examination Eligibility Status" : "Your Examination Eligibility Status"}
               </h2>
-              <p className="text-[11px] text-slate-400">Official individual GTU attendance certification report</p>
+              <p className="text-[11px] text-slate-400">Official individual attendance certification report</p>
             </div>
             <span className={`self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold ${
               Number(overallAttendancePercentage) >= 75 
                 ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' 
                 : 'bg-rose-100 text-rose-800 border border-rose-200'
             }`}>
-              {Number(overallAttendancePercentage) >= 75 ? '✓ ELIGIBLE FOR GTU EXAMINATIONS' : '⚠️ ATTENDANCE DEFICIT (< 75%)'}
+              {Number(overallAttendancePercentage) >= 75 ? '✓ ELIGIBLE FOR EXAMINATIONS' : '⚠️ ATTENDANCE DEFICIT (< 75%)'}
             </span>
           </div>
 

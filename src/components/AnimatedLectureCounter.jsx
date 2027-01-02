@@ -81,7 +81,7 @@ export const AnimatedLectureCounter = ({ onAttendLecture }) => {
             <span>Animated Lecture Attendance Counter</span>
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Live animated odometer tallying all lectures, attendance benchmarks, and GTU eligibility
+            Live animated odometer tallying all lectures, attendance benchmarks, and exam eligibility
           </p>
         </div>
 
@@ -105,7 +105,7 @@ export const AnimatedLectureCounter = ({ onAttendLecture }) => {
         <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 text-white rounded-2xl p-5 shadow-lg flex items-center justify-between gap-4 border border-indigo-900/50">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-300/90 block">
-              GTU Attendance Rate
+              Overall Attendance Rate
             </span>
             <div className="flex items-baseline gap-1 mt-1">
               <AnimatedCounter
@@ -121,7 +121,7 @@ export const AnimatedLectureCounter = ({ onAttendLecture }) => {
             <span className={`inline-block mt-2 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
               isEligible ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
             }`}>
-              {isEligible ? 'GTU Eligible (≥75%)' : 'Attendance Deficit'}
+              {isEligible ? 'Exam Eligible (≥75%)' : 'Attendance Deficit'}
             </span>
           </div>
 

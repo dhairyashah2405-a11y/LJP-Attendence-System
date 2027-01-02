@@ -70,7 +70,7 @@ export const StudentBunkCalculator = ({ currentAttended, currentTotal, studentNa
             </h2>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Simulate future lecture attendance, calculate safe skip limits, and plan GTU 75% exam compliance.
+            Simulate future lecture attendance, calculate safe skip limits, and plan 75% exam compliance.
           </p>
         </div>
 
@@ -108,7 +108,7 @@ export const StudentBunkCalculator = ({ currentAttended, currentTotal, studentNa
 
           <p className="text-[11px] text-slate-600 leading-relaxed">
             {maxSafeToBunk > 0 ? (
-              <>You can miss up to <strong>{maxSafeToBunk} more lectures</strong> consecutively and still maintain above the mandatory 75.0% GTU threshold.</>
+              <>You can miss up to <strong>{maxSafeToBunk} more lectures</strong> consecutively and still maintain above the mandatory 75.0% threshold.</>
             ) : (
               <span className="text-rose-600 font-semibold">Zero cushion left. You cannot afford to miss any upcoming class without falling below 75%.</span>
             )}

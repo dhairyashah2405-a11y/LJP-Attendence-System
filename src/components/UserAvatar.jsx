@@ -46,7 +46,7 @@ export const UserAvatar = ({
   ring = true
 }) => {
   const [imgError, setImgError] = useState(false);
-  const avatarUrl = user?.avatar;
+  const avatarUrl = user?.avatar || user?.facePhoto;
   const name = user?.name || 'User';
 
   // Reset imgError if avatarUrl changes

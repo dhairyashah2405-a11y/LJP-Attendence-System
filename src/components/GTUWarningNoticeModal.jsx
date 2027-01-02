@@ -45,7 +45,7 @@ export const GTUWarningNoticeModal = ({ isOpen, onClose, student, subject = "Inf
         studentRoll: student.rollNo,
         parentPhone: student.parentPhone || '+91 98251 10042',
         type: 'SMS',
-        message: `GTU Official Notice: Student ${student.name} (${student.rollNo}) has attendance of ${student.attendanceRate}%, below GTU mandatory 75%. Debarment warning issued.`
+        message: `Official Notice: Student ${student.name} (${student.rollNo}) has attendance of ${student.attendanceRate}%, below mandatory 75%. Debarment warning issued.`
       });
     }
     setTimeout(() => setSmsSent(false), 3000);
@@ -59,7 +59,7 @@ export const GTUWarningNoticeModal = ({ isOpen, onClose, student, subject = "Inf
         studentRoll: student.rollNo,
         parentEmail: student.parentEmail || 'parent.ljp@gmail.com',
         type: 'EMAIL',
-        message: `GTU Attendance Warning Notice: ${student.name} attendance is ${student.attendanceRate}%. Immediate meeting requested.`
+        message: `Attendance Warning Notice: ${student.name} attendance is ${student.attendanceRate}%. Immediate meeting requested.`
       });
     }
     setTimeout(() => setEmailSent(false), 3000);
@@ -77,7 +77,7 @@ export const GTUWarningNoticeModal = ({ isOpen, onClose, student, subject = "Inf
             </div>
             <div>
               <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                <span>GTU Official Attendance Defaulter Notice</span>
+                <span>Official Attendance Defaulter Notice</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/30 text-rose-300 font-mono font-bold">
                   {student.attendanceRate}% (Critical &lt; 75%)
                 </span>
@@ -147,7 +147,7 @@ export const GTUWarningNoticeModal = ({ isOpen, onClose, student, subject = "Inf
               L.J. Institute of Engineering & Technology / LJ Polytechnic
             </h1>
             <p className="text-xs text-slate-600 font-sans">
-              Affiliated to Gujarat Technological University (GTU) • Approved by AICTE, New Delhi
+              L.J. Polytechnic, Ahmedabad • Approved by AICTE, New Delhi
             </p>
             <p className="text-[11px] text-slate-500 font-sans">
               Near Sarkhej-Sanand Circle, Off S.G. Road, Ahmedabad - 382210, Gujarat
@@ -178,7 +178,7 @@ export const GTUWarningNoticeModal = ({ isOpen, onClose, student, subject = "Inf
 
           {/* Subject Line */}
           <div className="bg-slate-100 p-2.5 rounded-lg border-l-4 border-rose-600 font-sans text-xs font-bold text-slate-900">
-            SUBJECT: Official Warning Notice - Attendance Shortfall Below GTU Mandatory 75.0%
+            SUBJECT: Official Warning Notice - Attendance Shortfall Below Mandatory 75.0%
           </div>
 
           {/* Body Content */}
@@ -187,7 +187,7 @@ export const GTUWarningNoticeModal = ({ isOpen, onClose, student, subject = "Inf
               Dear Student / Respected Parent,
             </p>
             <p>
-              This is to officially notify that upon auditing the verified biometric and academic register of <strong>Semester 5 Information Technology</strong>, your current cumulative attendance stands at <strong className="text-rose-700 font-mono">{student.attendanceRate}%</strong>, which is critically below the <strong>mandatory 75.0% GTU threshold</strong> prescribed under GTU Academic Ordinance 11.2.
+              This is to officially notify that upon auditing the verified biometric and academic register of <strong>Semester 5 Information Technology</strong>, your current cumulative attendance stands at <strong className="text-rose-700 font-mono">{student.attendanceRate}%</strong>, which is critically below the <strong>mandatory 75.0% threshold</strong> prescribed under Academic Ordinance 11.2.
             </p>
 
             <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 grid grid-cols-3 gap-2 text-center font-sans">
@@ -196,7 +196,7 @@ export const GTUWarningNoticeModal = ({ isOpen, onClose, student, subject = "Inf
                 <strong className="text-sm font-mono text-rose-700">{student.attendanceRate}%</strong>
               </div>
               <div>
-                <span className="block text-[10px] text-slate-500 uppercase font-semibold">GTU Benchmark</span>
+                <span className="block text-[10px] text-slate-500 uppercase font-semibold">Benchmark</span>
                 <strong className="text-sm font-mono text-slate-800">75.0%</strong>
               </div>
               <div>
@@ -206,7 +206,7 @@ export const GTUWarningNoticeModal = ({ isOpen, onClose, student, subject = "Inf
             </div>
 
             <p>
-              Under Gujarat Technological University exam regulations, any student whose final attendance falls short of 75% without valid medical condonation approved by the Dean will be <strong>debarred from appearing in the End-Semester Winter 2026 University Examinations</strong> and may be detained for the term.
+              Under institute exam regulations, any student whose final attendance falls short of 75% without valid medical condonation approved by the Dean will be <strong>debarred from appearing in the End-Semester Winter 2026 Examinations</strong> and may be detained for the term.
             </p>
             <p>
               You are required to attend all upcoming scheduled lectures and laboratory practicals without absence. A mandatory parent-teacher meeting is scheduled with the Head of Department.

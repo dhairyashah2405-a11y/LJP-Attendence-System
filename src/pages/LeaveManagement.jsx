@@ -105,7 +105,7 @@ export const LeaveManagement = ({ setCurrentPath }) => {
               Apply for Leave / Attendance Exemption
             </h2>
             <p className="text-xs text-slate-500">
-              Approved leaves will not affect your 75% GTU eligibility minimum.
+              Approved leaves will not affect your 75% academic eligibility minimum.
             </p>
           </div>
 
@@ -224,6 +224,13 @@ export const LeaveManagement = ({ setCurrentPath }) => {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-900 text-sm">{item.studentName}</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        item.applicantRole === 'FACULTY'
+                          ? 'bg-purple-100 text-purple-800'
+                          : 'bg-blue-100 text-blue-800'
+                      }`}>
+                        {item.applicantRole === 'FACULTY' ? 'FACULTY' : 'STUDENT'}
+                      </span>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-200 text-slate-700">
                         {item.rollNo}
                       </span>
@@ -251,7 +258,7 @@ export const LeaveManagement = ({ setCurrentPath }) => {
                     )}
                   </div>
 
-                  {isFacultyOrAdmin && item.status === 'PENDING' && (
+                  {(currentUser?.role === 'ADMIN' || (currentUser?.role === 'FACULTY' && item.applicantRole !== 'FACULTY')) && item.status === 'PENDING' && (
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => reviewLeave(item.id, 'APPROVED')}

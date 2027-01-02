@@ -68,9 +68,9 @@ const getStudentAcademicAndBehavior = (student) => {
   // AI behavioral observation text
   let aiObservations = "";
   if (isBelow75) {
-    aiObservations = `${student.name} is currently flagged at ${att}% attendance, breaching the mandatory 75% GTU exam clearance criterion. Classroom telemetry indicates repeated absences on start-of-week sessions and unsubmitted assignments. Mid-semester score (${midSem}/30) shows comprehension vulnerability in foundational units. Urgent parent conference via phone and formal email warning recommended.`;
+    aiObservations = `${student.name} is currently flagged at ${att}% attendance, breaching the mandatory 75% exam clearance criterion. Classroom telemetry indicates repeated absences on start-of-week sessions and unsubmitted assignments. Mid-semester score (${midSem}/30) shows comprehension vulnerability in foundational units. Urgent parent conference via phone and formal email warning recommended.`;
   } else {
-    aiObservations = `${student.name} maintains a steady ${att}% attendance record, comfortably above the GTU 75% threshold. Demonstrates consistent classroom engagement, punctuality, and scored ${midSem}/30 in mid-terms. Recommended for advanced lab problem sets and peer mentorship.`;
+    aiObservations = `${student.name} maintains a steady ${att}% attendance record, comfortably above the 75% threshold. Demonstrates consistent classroom engagement, punctuality, and scored ${midSem}/30 in mid-terms. Recommended for advanced lab problem sets and peer mentorship.`;
   }
 
   return {
@@ -116,7 +116,7 @@ export const FacultyAIAssistant = () => {
       id: 'msg_welcome',
       sender: 'assistant',
       time: 'Just now',
-      text: `Hello ${currentUser?.name || 'Professor'}! I am your AI Student Intelligence & Behavioral Assistant. I continuously monitor student attendance against GTU's 75% threshold, evaluate marks, track classroom conduct, and prepare instant parent communications (Email & Phone Call logs). How can I assist your class today?`
+      text: `Hello ${currentUser?.name || 'Professor'}! I am your AI Student Intelligence & Behavioral Assistant. I continuously monitor student attendance against the 75% threshold, evaluate marks, track classroom conduct, and prepare instant parent communications (Email & Phone Call logs). How can I assist your class today?`
     }
   ]);
   const [inputQuery, setInputQuery] = useState('');
@@ -157,7 +157,7 @@ export const FacultyAIAssistant = () => {
   const handleOpenEmailModal = (student) => {
     setEmailModalStudent(student);
     const deficitMsg = student.isBelow75 
-      ? `ATTENDANCE DEFICIT ALERT: Your ward ${student.name}'s attendance is currently ${student.attendanceRate}%, which is BELOW the mandatory 75% GTU threshold. Immediate rectification is required to avoid exam debarment.`
+      ? `ATTENDANCE DEFICIT ALERT: Your ward ${student.name}'s attendance is currently ${student.attendanceRate}%, which is BELOW the mandatory 75% threshold. Immediate rectification is required to avoid exam debarment.`
       : `Academic & Attendance Progress Update: Your ward ${student.name} has maintained an attendance of ${student.attendanceRate}%.`;
 
     setEmailSubject(`Urgent Notice: Attendance (${student.attendanceRate}%) & Performance Alert - ${student.name} (${student.rollNo})`);
@@ -175,7 +175,7 @@ Our AI Academic Monitoring System has reviewed ${student.name}'s performance for
 AI Diagnostic Summary:
 "${student.aiObservations}"
 
-${student.isBelow75 ? 'ACTION REQUIRED: Please discuss this urgent attendance gap with your ward. Students with attendance below 75% will not be issued admit cards for the GTU examinations without special dispensation. You are requested to attend a parent-faculty consultation.' : 'We appreciate your ward\'s dedication and encourage maintaining this high standard throughout the semester.'}
+${student.isBelow75 ? 'ACTION REQUIRED: Please discuss this urgent attendance gap with your ward. Students with attendance below 75% will not be issued admit cards for the final examinations without special dispensation. You are requested to attend a parent-faculty consultation.' : 'We appreciate your ward\'s dedication and encourage maintaining this high standard throughout the semester.'}
 
 Regards,
 ${currentUser?.name || 'Prof. Rajesh Sharma'}
@@ -251,7 +251,7 @@ LJ Polytechnic, Ahmedabad`
           studentRoll: st.rollNo,
           parentEmail: st.parentEmail,
           type: 'ATTENDANCE_DEFICIT',
-          title: `URGENT: GTU 75% Attendance Deficit Notice - ${st.name} (${st.rollNo})`,
+          title: `URGENT: 75% Attendance Deficit Notice - ${st.name} (${st.rollNo})`,
           message: `Official Notice: ${st.name}'s attendance has fallen to ${st.attendanceRate}%, which is below the mandatory 75% requirement. Behavior rating: ${st.behaviorStatus}. Please contact faculty immediately.`,
           attendanceRate: st.attendanceRate,
           urgency: 'URGENT'
@@ -292,7 +292,7 @@ ${below75Students.map((s, idx) => `${idx + 1}. ${s.name} (${s.rollNo}): ${s.atte
 
 💡 Recommendation: Use the "Bulk Notify All Parents" button above to send email alerts, or call their parents directly.`;
       } else if (lower.includes('above 75') || lower.includes('eligible') || lower.includes('safe')) {
-        aiResponseText = `✅ GTU Eligibility Audit:
+        aiResponseText = `✅ Exam Eligibility Audit:
 ${above75Students.length} out of ${totalStudents} students (${((above75Students.length / totalStudents) * 100).toFixed(0)}%) are currently in safe academic standing with attendance ≥ 75%.
 Top attendees:
 ${above75Students.slice(0, 5).map(s => `• ${s.name} (${s.attendanceRate}%) - Conduct: ${s.behaviorStatus}`).join('\n')}`;
@@ -303,13 +303,13 @@ ${above75Students.slice(0, 5).map(s => `• ${s.name} (${s.attendanceRate}%) - C
 • Observation: Students with attendance < 75% show a 34% drop in mid-semester marks and higher distraction during 1-hour theory lectures.`;
       } else if (lower.includes('email') || lower.includes('draft') || lower.includes('parent')) {
         aiResponseText = `📧 AI Parent Email Draft Prepared:
-Subject: GTU Mandatory 75% Attendance Deficit Notice
+Subject: Mandatory 75% Attendance Deficit Notice
 Text has been calibrated with institutional policies and is ready in the student cards below. Click "Email Parent" on any student card to preview and send directly.`;
       } else {
         aiResponseText = `I have analyzed the current semester telemetry for all ${totalStudents} students:
 • Class Attendance Average: ${avgClassAttendance}%
-• GTU Eligible (≥ 75%): ${above75Students.length} students
-• GTU Deficit (< 75%): ${below75Students.length} students
+• Exam Eligible (≥ 75%): ${above75Students.length} students
+• Attendance Deficit (< 75%): ${below75Students.length} students
 • Class Behavior Index: ${(enrichedStudents.reduce((acc, s) => acc + s.behaviorScore, 0) / totalStudents).toFixed(0)}/100
 
 You can filter by "Below 75%" in the Student Audit view to trigger immediate Email warnings and Parent calls.`;
@@ -338,8 +338,8 @@ Date: ${new Date().toLocaleString()}
 CLASS OVERVIEW TELEMETRY:
 Total Students: ${totalStudents}
 Average Attendance: ${avgClassAttendance}%
-GTU Eligible (>= 75% Attendance): ${above75Students.length} (${((above75Students.length / totalStudents) * 100).toFixed(1)}%)
-GTU Deficit Alert (< 75% Attendance): ${below75Students.length} (${((below75Students.length / totalStudents) * 100).toFixed(1)}%)
+Exam Eligible (>= 75% Attendance): ${above75Students.length} (${((above75Students.length / totalStudents) * 100).toFixed(1)}%)
+Attendance Deficit Alert (< 75% Attendance): ${below75Students.length} (${((below75Students.length / totalStudents) * 100).toFixed(1)}%)
 Behavioral Concerns Flagged: ${behaviorRiskStudents.length}
 
 ==================================================================
@@ -380,7 +380,7 @@ AI Observation: ${s.aiObservations}
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Automated audit of student attendance (<strong className="text-rose-300">&lt; 75% deficit</strong> vs <strong className="text-emerald-300">&ge; 75% GTU eligible</strong>), classroom conduct & behavior analytics, academic marks telemetry, and instant parent communication triggers (Email & Phone call).
+              Automated audit of student attendance (<strong className="text-rose-300">&lt; 75% deficit</strong> vs <strong className="text-emerald-300">&ge; 75% eligible</strong>), classroom conduct & behavior analytics, academic marks telemetry, and instant parent communication triggers (Email & Phone call).
             </p>
           </div>
 
@@ -434,12 +434,12 @@ AI Observation: ${s.aiObservations}
           </div>
         </div>
 
-        {/* Above 75% GTU Eligible */}
+        {/* Above 75% Eligible */}
         <div className="bg-white rounded-2xl p-5 border border-emerald-200 shadow-xs flex items-center justify-between bg-gradient-to-br from-white to-emerald-50/30">
           <div>
             <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Above 75% Eligible</p>
             <p className="text-2xl font-black text-emerald-600 mt-1">{above75Students.length}</p>
-            <p className="text-[11px] text-emerald-600 font-medium mt-0.5">Safe for GTU Exams ✓</p>
+            <p className="text-[11px] text-emerald-600 font-medium mt-0.5">Safe for Exams ✓</p>
           </div>
           <div className="p-3 rounded-2xl bg-emerald-100 text-emerald-700">
             <CheckCircle2 className="w-5 h-5" />
@@ -725,7 +725,7 @@ AI Observation: ${s.aiObservations}
                           </a>
                         </div>
                         <div className="p-2.5 rounded-xl bg-white border border-slate-200">
-                          <span className="text-slate-400 font-semibold block text-[10px] uppercase">GTU Clearance Status</span>
+                          <span className="text-slate-400 font-semibold block text-[10px] uppercase">Clearance Status</span>
                           <span className={`font-bold block mt-0.5 ${student.isBelow75 ? 'text-rose-600' : 'text-emerald-600'}`}>
                             {student.isBelow75 ? '⚠️ Barred From Exams (<75%)' : '✓ Exam Clearance Granted'}
                           </span>
@@ -751,7 +751,7 @@ AI Observation: ${s.aiObservations}
               </div>
               <div>
                 <h3 className="font-bold text-slate-900 text-sm">Faculty Intelligence Assistant</h3>
-                <p className="text-[11px] text-slate-500">Live academic inquiry engine • GTU 75% attendance validator</p>
+                <p className="text-[11px] text-slate-500">Live academic inquiry engine • 75% attendance validator</p>
               </div>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
@@ -848,7 +848,7 @@ AI Observation: ${s.aiObservations}
                 Official AI Behavioral & Attendance Audit
               </span>
               <h3 className="text-xl font-bold text-slate-900 mt-1">Classroom Academic Standing Dossier</h3>
-              <p className="text-xs text-slate-500">GTU Sem 5 IT-A • Real-Time Attendance & Performance Matrix</p>
+              <p className="text-xs text-slate-500">Sem 5 IT-A • Real-Time Attendance & Performance Matrix</p>
             </div>
 
             <button
@@ -868,7 +868,7 @@ AI Observation: ${s.aiObservations}
               <span>AI Executive Takeaways for Faculty:</span>
             </h4>
             <p className="text-xs text-slate-700 leading-relaxed">
-              • <strong>GTU 75% Compliance Rate:</strong> Currently <strong>{((above75Students.length / totalStudents) * 100).toFixed(1)}%</strong> of students meet the mandatory GTU attendance threshold.
+              • <strong>75% Compliance Rate:</strong> Currently <strong>{((above75Students.length / totalStudents) * 100).toFixed(1)}%</strong> of students meet the mandatory attendance threshold.
               <br />
               • <strong>At-Risk Group:</strong> <strong>{below75Students.length} students</strong> are barred from examination hall tickets unless attendance is raised via make-up lectures or medical endorsements.
               <br />
@@ -886,7 +886,7 @@ AI Observation: ${s.aiObservations}
                   <th className="p-3.5">Roll No</th>
                   <th className="p-3.5">Student Name</th>
                   <th className="p-3.5">Attendance</th>
-                  <th className="p-3.5">GTU Eligibility</th>
+                  <th className="p-3.5">Exam Eligibility</th>
                   <th className="p-3.5">Classroom Behavior</th>
                   <th className="p-3.5">Mid-Sem Marks</th>
                   <th className="p-3.5">Parent Notification Action</th>
@@ -957,7 +957,7 @@ AI Observation: ${s.aiObservations}
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 leading-tight">Send Parent Email Notice</h3>
-                  <p className="text-xs text-slate-500">Official GTU Attendance & Behavior Dispatch</p>
+                  <p className="text-xs text-slate-500">Official Attendance & Behavior Dispatch</p>
                 </div>
               </div>
               <button
@@ -1104,7 +1104,7 @@ AI Observation: ${s.aiObservations}
                   <span>AI Recommended Discussion Script for Professor:</span>
                 </div>
                 <ul className="list-disc pl-5 text-slate-600 space-y-1 text-[11px] leading-relaxed">
-                  <li>Inform parent that attendance is currently at <strong>{callModalStudent.attendanceRate}%</strong> (GTU requirement is <strong>75%</strong>).</li>
+                  <li>Inform parent that attendance is currently at <strong>{callModalStudent.attendanceRate}%</strong> (minimum requirement is <strong>75%</strong>).</li>
                   <li>Mention student's classroom conduct: <strong>{callModalStudent.behaviorStatus}</strong>.</li>
                   <li>Update on Mid-Semester score: <strong>{callModalStudent.midSem}/30</strong>.</li>
                   <li>Request guardian to counsel student on punctuality for remaining 4 weeks of the term.</li>

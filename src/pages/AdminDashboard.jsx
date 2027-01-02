@@ -39,7 +39,8 @@ import {
   Key,
   Upload,
   Menu,
-  AlertCircle
+  AlertCircle,
+  FileText
 } from 'lucide-react';
 import {
   validateLegalName,
@@ -645,6 +646,25 @@ export const AdminDashboard = ({ setCurrentPath }) => {
             </button>
 
             <button
+              onClick={() => handleSelectTab('leaves')}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                activeTab === 'leaves'
+                  ? 'bg-purple-600 text-white shadow-md shadow-purple-600/30 font-bold'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <FileText className="w-4 h-4 text-amber-400" />
+                <span>Leave Approvals</span>
+              </div>
+              {pendingLeaves.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                  {pendingLeaves.length}
+                </span>
+              )}
+            </button>
+
+            <button
               onClick={() => handleSelectTab('deficits')}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === 'deficits'
@@ -793,7 +813,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   </div>
                   <div className="text-3xl font-extrabold text-purple-700">{subjects.length} Subjects</div>
                 </div>
-                <p className="text-xs text-slate-500 mt-2">Accredited GTU Engineering Syllabus</p>
+                <p className="text-xs text-slate-500 mt-2">Accredited Engineering Syllabus</p>
               </div>
             </TiltCard3D>
 
@@ -808,7 +828,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   </div>
                   <div className="text-3xl font-extrabold text-emerald-600">{overallAvgAttendance}%</div>
                 </div>
-                <p className="text-xs text-emerald-600 font-medium mt-2">✓ Meets GTU Minimum {minThreshold}%</p>
+                <p className="text-xs text-emerald-600 font-medium mt-2">✓ Meets Minimum {minThreshold}%</p>
               </div>
             </TiltCard3D>
 
@@ -870,7 +890,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   </div>
                   <div className="text-3xl font-extrabold text-rose-600">{atRiskStudents.length} Students</div>
                 </div>
-                <p className="text-xs text-rose-500 mt-2">Facing GTU exam condonation review</p>
+                <p className="text-xs text-rose-500 mt-2">Facing exam condonation review</p>
               </div>
             </TiltCard3D>
 
@@ -914,7 +934,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   <p className="text-xs text-slate-500">Average student attendance across diploma engineering branches</p>
                 </div>
                 <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">
-                  GTU Norm: &gt;= {minThreshold}%
+                  Min Norm: &gt;= {minThreshold}%
                 </span>
               </div>
 
@@ -983,11 +1003,11 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs flex items-center justify-between">
                     <div className="flex items-center gap-2 text-amber-900">
                       <Clock className="w-4 h-4 text-amber-600" />
-                      <span><strong>{pendingLeaves.length}</strong> Student Leave Requests Pending</span>
+                      <span><strong>{pendingLeaves.length}</strong> Leave Requests Pending (Faculty & Student)</span>
                     </div>
                     <button
-                      onClick={() => setCurrentPath('leave')}
-                      className="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[11px]"
+                      onClick={() => handleSelectTab('leaves')}
+                      className="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[11px] cursor-pointer"
                     >
                       Review
                     </button>
@@ -1054,7 +1074,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-slate-900">Institutional System Activity Stream</h3>
-                    <p className="text-xs text-slate-500">Immutable GTU compliance audit records</p>
+                    <p className="text-xs text-slate-500">Immutable compliance audit records</p>
                   </div>
                 </div>
                 <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
@@ -1432,7 +1452,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Curriculum & Subjects Overview</h2>
-              <p className="text-xs text-slate-500">GTU syllabus subjects, lecture quotas, faculty in-charge assignments, and room allocations</p>
+              <p className="text-xs text-slate-500">Curriculum subjects, lecture quotas, faculty in-charge assignments, and room allocations</p>
             </div>
             
             <button
@@ -1449,7 +1469,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               <div key={sub.id} className="p-4 rounded-xl border border-slate-200 bg-white shadow-xs space-y-3">
                 <div className="flex items-start justify-between">
                   <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                    GTU: {sub.code}
+                    CODE: {sub.code}
                   </span>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
                     {sub.credits} Credits
@@ -1719,7 +1739,93 @@ export const AdminDashboard = ({ setCurrentPath }) => {
         </div>
       )}
 
-      {/* TAB 5: GTU 75% DEFICIT INTERVENTIONS */}
+      {/* TAB: LEAVE APPROVALS (FACULTY & STUDENT) */}
+      {activeTab === 'leaves' && (
+        <div className="space-y-6">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Faculty & Student Leave Approvals</h2>
+                <p className="text-xs text-slate-500">
+                  Approve or reject leave requests submitted by Faculty and Students in real time
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold self-start sm:self-auto">
+                {pendingLeaves.length} Pending Review
+              </span>
+            </div>
+
+            {leaves.length === 0 ? (
+              <p className="text-xs text-slate-500 text-center py-8">No leave requests found.</p>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {leaves.map((lv) => {
+                  const isFacultyLeave = lv.applicantRole === 'FACULTY';
+                  return (
+                    <div key={lv.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 text-xs space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-slate-900 text-sm">{lv.studentName}</span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isFacultyLeave
+                                ? 'bg-purple-100 text-purple-800 border border-purple-200'
+                                : 'bg-blue-100 text-blue-800 border border-blue-200'
+                            }`}>
+                              {isFacultyLeave ? 'FACULTY' : 'STUDENT'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                            {isFacultyLeave ? `Dept: ${lv.rollNo || 'Faculty'}` : `Roll: ${lv.rollNo || 'Student'}`} • {lv.type}
+                          </p>
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${
+                          lv.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' :
+                          lv.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {lv.status}
+                        </span>
+                      </div>
+
+                      <p className="text-slate-600 bg-white p-2.5 rounded-xl border border-slate-100 italic">
+                        "{lv.reason}"
+                      </p>
+
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
+                        <span className="text-[11px] text-slate-400 font-mono">
+                          {lv.startDate} to {lv.endDate} ({lv.days} {lv.days === 1 ? 'Day' : 'Days'})
+                        </span>
+                        {lv.status === 'PENDING' ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => reviewLeave(lv.id, 'APPROVED')}
+                              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] cursor-pointer"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              onClick={() => reviewLeave(lv.id, 'REJECTED')}
+                              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        ) : (
+                          lv.reviewedBy && (
+                            <span className="text-[11px] text-slate-500">Reviewed by {lv.reviewedBy}</span>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: 75% DEFICIT INTERVENTIONS */}
       {activeTab === 'deficits' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
           
@@ -1728,10 +1834,10 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />
                 <h2 className="text-lg font-bold text-slate-900">
-                  GTU {minThreshold}% Deficit Interventions & Parent Alerts
+                  {minThreshold}% Deficit Interventions & Parent Alerts
                 </h2>
               </div>
-              <p className="text-xs text-slate-500">Automated disciplinary warnings for students falling below the mandatory GTU attendance threshold</p>
+              <p className="text-xs text-slate-500">Automated disciplinary warnings for students falling below the mandatory attendance threshold</p>
             </div>
             
             <button
@@ -1751,7 +1857,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
           <div className="p-4 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-rose-900 flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
             <div>
-              <strong className="block text-rose-950 font-bold mb-0.5">Gujarat Technological University (GTU) Academic Ordinance 11.2:</strong>
+              <strong className="block text-rose-950 font-bold mb-0.5">Academic Ordinance 11.2 (75% Attendance Rule):</strong>
               Students with attendance less than {minThreshold}% are subject to academic debarment unless supported by approved medical dispensation or sanctioned duty leaves.
             </div>
           </div>
@@ -1874,7 +1980,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
           <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
             <div className="border-b border-slate-100 pb-3">
               <h2 className="text-base font-bold text-slate-900">Attendance & Security Policies</h2>
-              <p className="text-xs text-slate-500">Configure GTU thresholds, campus boundaries, and dynamic QR refresh rates</p>
+              <p className="text-xs text-slate-500">Configure attendance thresholds, campus boundaries, and dynamic QR refresh rates</p>
             </div>
 
             <form onSubmit={handleSaveSettings} noValidate className="space-y-4 text-xs">
@@ -1898,7 +2004,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                     onChange={(e) => setSettingsForm({ ...settingsForm, minAttendanceThreshold: Number(e.target.value) })}
                     className="w-24 px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                   />
-                  <span className="text-slate-500 text-[11px]">GTU mandatory minimum standard is 75%</span>
+                  <span className="text-slate-500 text-[11px]">Mandatory minimum standard is 75%</span>
                 </div>
               </div>
 
@@ -2305,7 +2411,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="font-bold text-base text-slate-900">Student Attendance Override</h3>
-                <p className="text-xs text-slate-500">Edit details or adjust GTU condonation percentage</p>
+                <p className="text-xs text-slate-500">Edit details or adjust condonation percentage</p>
               </div>
               <button onClick={() => setShowEditStudentModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -2383,7 +2489,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-[11px] text-slate-600">
-                Updating attendance percentage will recalculate eligibility under GTU {minThreshold}% rule immediately.
+                Updating attendance percentage will recalculate eligibility under {minThreshold}% rule immediately.
               </div>
 
               <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
@@ -2544,7 +2650,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-base text-slate-900">Add New GTU Course Subject</h3>
+              <h3 className="font-bold text-base text-slate-900">Add New Course Subject</h3>
               <button onClick={() => setShowAddSubjectModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
@@ -2554,7 +2660,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               {renderFormError('addSubject')}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">GTU Subject Code</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Subject Code</label>
                   <input
                     type="text"
                     required
@@ -2661,7 +2767,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. GTU Winter 2026 Examination Forms"
+                  placeholder="e.g. Winter 2026 Examination Forms"
                   value={announcementForm.title}
                   onChange={(e) => setAnnouncementForm({ ...announcementForm, title: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200"
@@ -2807,7 +2913,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">GTU Code</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Subject Code</label>
                   <input
                     type="text"
                     value={slotForm.code}

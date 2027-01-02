@@ -54,7 +54,7 @@ export const HomePage = ({ onNavigateToLogin }) => {
       a: "Parents receive live, verified notifications only after the classroom attendance session has been officially locked and validated by the subject professor. To eliminate false alarms, entering the campus perimeter does not mark a student present until verified inside the assigned lecture hall."
     },
     {
-      q: "How does the platform enforce the GTU mandatory 75% attendance rule?",
+      q: "How does the platform enforce the mandatory 75% attendance rule?",
       a: "The dashboard continuously evaluates each student's semester quota. If a student drops below 75%, an automated 'Deficit Warning' alert is dispatched to both student and parent portals with calculated guidance on exactly how many consecutive classes must be attended to regain examination eligibility."
     }
   ];
@@ -195,7 +195,7 @@ export const HomePage = ({ onNavigateToLogin }) => {
                 </div>
                 <div className="flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-indigo-400" />
-                  <span>GTU Affiliated Polytechnic</span>
+                  <span>Smart Polytechnic Campus</span>
                 </div>
               </div>
             </div>
@@ -332,7 +332,7 @@ export const HomePage = ({ onNavigateToLogin }) => {
               <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
                 <Award className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">GTU 75% Regulatory Compliance</h3>
+              <h3 className="text-lg font-bold text-slate-900">75% Regulatory Compliance</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
                 Automated eligibility algorithms track and warn students before semester cutoffs, facilitating swift condonation and leave verification.
               </p>
@@ -387,7 +387,7 @@ export const HomePage = ({ onNavigateToLogin }) => {
               </div>
               <h3 className="text-base font-bold text-slate-900">3. Attendance Analytics</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Comprehensive daily, weekly, monthly, and semester-wise analytics with GTU 75% cutoff threshold indicators.
+                Comprehensive daily, weekly, monthly, and semester-wise analytics with 75% cutoff threshold indicators.
               </p>
             </div>
 
@@ -409,7 +409,7 @@ export const HomePage = ({ onNavigateToLogin }) => {
               </div>
               <h3 className="text-base font-bold text-slate-900">5. Automatic Reports Export</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Download official GTU university reports in PDF and Excel formats with student-wise condonation calculations.
+                Download official academic reports in PDF and Excel formats with student-wise condonation calculations.
               </p>
             </div>
 
@@ -548,7 +548,7 @@ export const HomePage = ({ onNavigateToLogin }) => {
                 <ul className="text-xs text-slate-600 space-y-2">
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>Child overview & GTU eligibility</span>
+                    <span>Child overview & exam eligibility</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -712,7 +712,7 @@ export const HomePage = ({ onNavigateToLogin }) => {
                   <span className="text-emerald-400 font-bold">Level 1 & 2</span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                  <span className="text-slate-300">GTU Academic Attendance By-Laws</span>
+                  <span className="text-slate-300">Academic Attendance By-Laws</span>
                   <span className="text-emerald-400 font-bold">75% Cutoff</span>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
@@ -907,7 +907,7 @@ export const HomePage = ({ onNavigateToLogin }) => {
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
-            <span>© 2026 L.J. Polytechnic, Ahmedabad. Affiliated with Gujarat Technological University (GTU) & AICTE.</span>
+            <span>© 2026 L.J. Polytechnic, Ahmedabad. Approved Technical Institution (AICTE).</span>
             <span>Privacy Policy • Terms of Service • Biometric Data Retention</span>
           </div>
         </div>

@@ -194,7 +194,7 @@ export const renderHallTicketCanvas = async (student, subjects = []) => {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#020617';
   ctx.font = '800 34px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
-  ctx.fillText('GUJARAT TECHNOLOGICAL UNIVERSITY (GTU)', centerX, 138);
+  ctx.fillText('L.J. POLYTECHNIC, AHMEDABAD', centerX, 138);
 
   ctx.fillStyle = '#334155';
   ctx.font = '600 22px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
@@ -284,7 +284,7 @@ export const renderHallTicketCanvas = async (student, subjects = []) => {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#64748b';
   ctx.font = '700 16px ui-monospace, monospace';
-  ctx.fillText('GTU VERIFIED', photoX + photoW / 2, photoY + photoH + 28);
+  ctx.fillText('VERIFIED', photoX + photoW / 2, photoY + photoH + 28);
 
   // Student Text Particulars
   const infoX = photoX + photoW + 38;
@@ -496,7 +496,7 @@ export const renderHallTicketCanvas = async (student, subjects = []) => {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#64748b';
   ctx.font = '600 17px ui-monospace, monospace';
-  ctx.fillText(`SEC-TOKEN: GTU-W26-${cleanRoll}-LJP-634`, 96, footerY + 96);
+  ctx.fillText(`SEC-TOKEN: LJP-W26-${cleanRoll}-634`, 96, footerY + 96);
 
   // Signature block on right
   ctx.strokeStyle = '#0f172a';
@@ -513,7 +513,7 @@ export const renderHallTicketCanvas = async (student, subjects = []) => {
 
   ctx.fillStyle = '#64748b';
   ctx.font = '500 17px system-ui, sans-serif';
-  ctx.fillText('Gujarat Technological University', CANVAS_WIDTH - 96, footerY + 114);
+  ctx.fillText('L.J. Polytechnic, Ahmedabad', CANVAS_WIDTH - 96, footerY + 114);
 
   return canvas;
 };
@@ -529,7 +529,7 @@ export const downloadHallTicketPdf = async ({ student, subjects = [] }) => {
   const pdfBytes = buildSingleImagePdfBytes(jpegBytes, CANVAS_WIDTH, CANVAS_HEIGHT);
 
   const safeRoll = String(student?.rollNo || student?.name || 'Student').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const fileName = `GTU_Hall_Ticket_${safeRoll}.pdf`;
+  const fileName = `Hall_Ticket_${safeRoll}.pdf`;
 
   const blob = new Blob([pdfBytes], { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
@@ -608,7 +608,7 @@ export const buildHallTicketPrintHtml = ({ student, subjects = [] }) => {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>GTU Hall Ticket - ${cleanRoll}</title>
+  <title>Hall Ticket - ${cleanRoll}</title>
   <style>
     @page { size: A4 portrait; margin: 10mm; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -658,7 +658,7 @@ export const buildHallTicketPrintHtml = ({ student, subjects = [] }) => {
 <body>
   <div class="sheet">
     <div class="header">
-      <h1>GUJARAT TECHNOLOGICAL UNIVERSITY (GTU)</h1>
+      <h1>L.J. POLYTECHNIC, AHMEDABAD</h1>
       <p class="sub">LJ Polytechnic (Institute Code: 634), Ahmedabad</p>
       <span class="term-badge">EXAMINATION HALL TICKET &bull; WINTER 2026 TERM</span>
     </div>
@@ -666,7 +666,7 @@ export const buildHallTicketPrintHtml = ({ student, subjects = [] }) => {
     <div class="card">
       <div class="photo-col">
         <div class="photo-box">${avatarMarkup}</div>
-        <span class="verified-lbl">GTU VERIFIED</span>
+        <span class="verified-lbl">VERIFIED</span>
       </div>
       <div class="info-grid">
         <div class="info-full">
@@ -723,12 +723,12 @@ export const buildHallTicketPrintHtml = ({ student, subjects = [] }) => {
     <div class="footer">
       <div>
         <div class="barcode">||| | ||||| || |||| |||| ||| |||| | |||</div>
-        <div class="sec-token">SEC-TOKEN: GTU-W26-${cleanRoll}-LJP-634</div>
+        <div class="sec-token">SEC-TOKEN: LJP-W26-${cleanRoll}-634</div>
       </div>
       <div class="sig">
         <div class="sig-line"></div>
         <strong>Controller of Examinations</strong>
-        <span>Gujarat Technological University</span>
+        <span>L.J. Polytechnic, Ahmedabad</span>
       </div>
     </div>
   </div>

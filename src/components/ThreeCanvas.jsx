@@ -68,6 +68,8 @@ export const ThreeCanvas = ({ variant = 'ambient', className = '' }) => {
 
     // 3D Objects for hero3D, auth, and faceMesh
     let icosahedron, torusKnot, scanRing, landmarkPointsGroup;
+    let authLeftCluster = null;
+    let authRightCluster = null;
 
     if (variant === 'hero3D' || variant === 'faceMesh') {
       // 3D Polygonal Biometric Face-like Wireframe Sphere / Head abstraction
@@ -146,36 +148,80 @@ export const ThreeCanvas = ({ variant = 'ambient', className = '' }) => {
       scene.add(ambientLight);
 
     } else if (variant === 'auth') {
-      const icoGeo = new THREE.IcosahedronGeometry(7, 1);
-      const icoMat = new THREE.MeshBasicMaterial({
-        color: 0x6366f1,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.28
-      });
-      icosahedron = new THREE.Mesh(icoGeo, icoMat);
-      icosahedron.position.set(12, 2, -5);
-      group.add(icosahedron);
+      const createAuthCluster = ({
+        outerColor,
+        innerColor,
+        ringColor1,
+        ringColor2,
+        xPos,
+        yPos,
+      }) => {
+        const cluster = new THREE.Group();
+        cluster.position.set(xPos, yPos, -4);
 
-      const innerGeo = new THREE.OctahedronGeometry(4, 0);
-      const innerMat = new THREE.MeshBasicMaterial({
-        color: 0xa855f7,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.4
-      });
-      const innerOcta = new THREE.Mesh(innerGeo, innerMat);
-      icosahedron.add(innerOcta);
+        const icoGeo = new THREE.IcosahedronGeometry(6.2, 1);
+        const icoMat = new THREE.MeshBasicMaterial({
+          color: outerColor,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.34,
+        });
+        const outerMesh = new THREE.Mesh(icoGeo, icoMat);
+        cluster.add(outerMesh);
 
-      const ringGeo = new THREE.TorusGeometry(10, 0.08, 16, 100);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.35
+        const innerGeo = new THREE.OctahedronGeometry(3.4, 0);
+        const innerMat = new THREE.MeshBasicMaterial({
+          color: innerColor,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.48,
+        });
+        const innerMesh = new THREE.Mesh(innerGeo, innerMat);
+        cluster.add(innerMesh);
+
+        const ringGeo1 = new THREE.TorusGeometry(8.8, 0.08, 16, 100);
+        const ringMat1 = new THREE.MeshBasicMaterial({
+          color: ringColor1,
+          transparent: true,
+          opacity: 0.42,
+        });
+        const ring1 = new THREE.Mesh(ringGeo1, ringMat1);
+        ring1.rotation.x = Math.PI / 3;
+        cluster.add(ring1);
+
+        const ringGeo2 = new THREE.TorusGeometry(10.2, 0.05, 16, 100);
+        const ringMat2 = new THREE.MeshBasicMaterial({
+          color: ringColor2,
+          transparent: true,
+          opacity: 0.3,
+        });
+        const ring2 = new THREE.Mesh(ringGeo2, ringMat2);
+        ring2.rotation.y = Math.PI / 4;
+        cluster.add(ring2);
+
+        cluster.userData = { outerMesh, innerMesh, ring1, ring2, baseX: xPos, baseY: yPos };
+        scene.add(cluster);
+        return cluster;
+      };
+
+      const sideOffset = width / height < 1.1 ? 9.5 : 14.5;
+      authLeftCluster = createAuthCluster({
+        outerColor: 0x38bdf8,
+        innerColor: 0x8b5cf6,
+        ringColor1: 0xa855f7,
+        ringColor2: 0x06b6d4,
+        xPos: -sideOffset,
+        yPos: -1.2,
       });
-      torusKnot = new THREE.Mesh(ringGeo, ringMat);
-      torusKnot.rotation.x = Math.PI / 3;
-      icosahedron.add(torusKnot);
+
+      authRightCluster = createAuthCluster({
+        outerColor: 0x6366f1,
+        innerColor: 0xa855f7,
+        ringColor1: 0x38bdf8,
+        ringColor2: 0x10b981,
+        xPos: sideOffset,
+        yPos: 1.2,
+      });
     }
 
     // 3. Mouse Tracking with Smooth Lerp
@@ -201,6 +247,9 @@ export const ThreeCanvas = ({ variant = 'ambient', className = '' }) => {
       camera.aspect = newWidth / newHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(newWidth, newHeight);
+      const sideOffset = newWidth / newHeight < 1.1 ? 9.5 : 14.5;
+      if (authLeftCluster) authLeftCluster.userData.baseX = -sideOffset;
+      if (authRightCluster) authRightCluster.userData.baseX = sideOffset;
     };
 
     window.addEventListener('resize', onResize);
@@ -230,6 +279,32 @@ export const ThreeCanvas = ({ variant = 'ambient', className = '' }) => {
       if (scanRing) {
         scanRing.rotation.x += 0.008;
         scanRing.rotation.y += 0.014;
+      }
+
+      if (authLeftCluster) {
+        const { outerMesh, innerMesh, ring1, ring2, baseX, baseY } = authLeftCluster.userData;
+        outerMesh.rotation.x -= 0.005;
+        outerMesh.rotation.y -= 0.008;
+        innerMesh.rotation.x += 0.01;
+        innerMesh.rotation.y += 0.007;
+        ring1.rotation.z -= 0.011;
+        ring2.rotation.x += 0.008;
+        ring2.rotation.y -= 0.01;
+        authLeftCluster.position.x = baseX + targetX * 1.4;
+        authLeftCluster.position.y = baseY + Math.cos(elapsedTime * 0.9) * 0.9 - targetY * 1.4;
+      }
+
+      if (authRightCluster) {
+        const { outerMesh, innerMesh, ring1, ring2, baseX, baseY } = authRightCluster.userData;
+        outerMesh.rotation.x += 0.005;
+        outerMesh.rotation.y += 0.008;
+        innerMesh.rotation.x -= 0.01;
+        innerMesh.rotation.y -= 0.007;
+        ring1.rotation.z += 0.011;
+        ring2.rotation.x -= 0.008;
+        ring2.rotation.y += 0.01;
+        authRightCluster.position.x = baseX + targetX * 1.4;
+        authRightCluster.position.y = baseY + Math.sin(elapsedTime * 0.9) * 0.9 - targetY * 1.4;
       }
 
       renderer.render(scene, camera);

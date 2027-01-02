@@ -264,7 +264,7 @@ export const UserProfileModal = ({ isOpen, onClose, onNavigate }) => {
                 {currentUser.enrollmentNo && (
                   <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
                     <p className="text-slate-400 text-[11px] font-medium flex items-center gap-1">
-                      <BookOpen className="w-3.5 h-3.5" /> GTU Enrollment No
+                      <BookOpen className="w-3.5 h-3.5" /> Enrollment No
                     </p>
                     <p className="font-mono font-bold text-slate-800 mt-0.5">{currentUser.enrollmentNo}</p>
                   </div>

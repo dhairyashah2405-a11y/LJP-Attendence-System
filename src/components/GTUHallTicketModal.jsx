@@ -51,14 +51,14 @@ export const GTUHallTicketModal = ({ isOpen, onClose, student, subjects = [] }) 
             </div>
             <div className="min-w-0">
               <h3 className="font-bold text-xs sm:text-sm text-white flex flex-wrap items-center gap-2">
-                <span>GTU End-Semester Examination Admit Card</span>
+                <span>End-Semester Examination Admit Card</span>
                 <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
                   isEligible ? 'bg-emerald-500/30 text-emerald-300' : 'bg-rose-500/30 text-rose-300'
                 }`}>
                   {isEligible ? 'CLEARED (75%+)' : 'ATTENDANCE SHORTFALL'}
                 </span>
               </h3>
-              <p className="text-[11px] text-slate-400 truncate">Gujarat Technological University Official Hall Ticket</p>
+              <p className="text-[11px] text-slate-400 truncate">L.J. Polytechnic Official Hall Ticket</p>
             </div>
           </div>
 
@@ -109,7 +109,7 @@ export const GTUHallTicketModal = ({ isOpen, onClose, student, subjects = [] }) 
           {/* Official Letterhead */}
           <div className="border-b-2 border-slate-900 pb-3 text-center space-y-1">
             <h1 className="text-base sm:text-lg font-black uppercase tracking-wider text-slate-950">
-              GUJARAT TECHNOLOGICAL UNIVERSITY (GTU)
+              L.J. POLYTECHNIC, AHMEDABAD
             </h1>
             <p className="text-xs font-semibold text-slate-700">
               LJ Polytechnic (Institute Code: 634), Ahmedabad
@@ -130,7 +130,7 @@ export const GTUHallTicketModal = ({ isOpen, onClose, student, subjects = [] }) 
                   <GraduationCap className="w-10 h-10 text-slate-400" />
                 )}
               </div>
-              <span className="text-[10px] font-mono text-slate-500 font-semibold">GTU VERIFIED</span>
+              <span className="text-[10px] font-mono text-slate-500 font-semibold">VERIFIED</span>
             </div>
 
             {/* Student Particulars */}
@@ -238,14 +238,14 @@ export const GTUHallTicketModal = ({ isOpen, onClose, student, subjects = [] }) 
                 ||| | ||||| || |||| |||| ||| |||| | |||
               </div>
               <p className="text-[10px] text-slate-500 font-mono">
-                SEC-TOKEN: GTU-W26-{student.rollNo || '21IT042'}-LJP-634
+                SEC-TOKEN: LJP-W26-{student.rollNo || '21IT042'}-634
               </p>
             </div>
 
             <div className="text-right space-y-0.5">
               <div className="w-32 border-b border-slate-800 mb-1 ml-auto" />
               <p className="text-[11px] font-bold text-slate-900">Controller of Examinations</p>
-              <p className="text-[10px] text-slate-500">Gujarat Technological University</p>
+              <p className="text-[10px] text-slate-500">L.J. Polytechnic, Ahmedabad</p>
             </div>
           </div>
 
