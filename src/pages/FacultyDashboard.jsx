@@ -130,7 +130,10 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
 
   const pendingLeaves = isNewFaculty ? [] : leaves.filter(l => l.status === 'PENDING');
   const todayClasses = isNewFaculty ? [] : schedule.filter(s => s.type !== 'Break');
-  const activeSubjectObj = subjects.find(s => s.id === selectedSubjectForScan) || subjects[0];
+  const activeSubjectObj =
+    subjects.find(s => s.id === selectedSubjectForScan) ||
+    subjects[0] ||
+    { id: '', name: 'No Subject Assigned', shortName: 'GEN', code: 'N/A', room: 'Campus' };
 
   const handleBatchRecognized = (studentIds) => {
     batchMarkRosterPresent(studentIds);
@@ -476,7 +479,7 @@ export const FacultyDashboard = ({ setCurrentPath }) => {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => {
-                          setSelectedSubjectForScan(subjects.find(s => s.code === item.code)?.id || subjects[0].id);
+                          setSelectedSubjectForScan(subjects.find(s => s.code === item.code)?.id || subjects[0]?.id || '');
                           setIsFaceScannerOpen(true);
                         }}
                         className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-xs shadow-xs transition-colors flex items-center gap-1 cursor-pointer"

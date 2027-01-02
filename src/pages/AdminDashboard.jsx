@@ -212,14 +212,14 @@ export const AdminDashboard = ({ setCurrentPath }) => {
     if (!supabase) return;
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, email, name, role, department, roll_no, created_at')
-      .order('created_at', { ascending: false });
+      .select('id, email, name, role, department, roll_no, is_logged_in, last_login_at, last_logout_at, created_at')
+      .order('last_login_at', { ascending: false, nullsFirst: false });
     if (!error && data) setUserProfiles(data);
   };
 
   useEffect(() => {
     loadUserProfiles();
-  }, []);
+  }, [loginActivity]);
 
   const handleRoleChange = async (profileId, nextRole) => {
     if (!supabase) return;
@@ -251,23 +251,38 @@ export const AdminDashboard = ({ setCurrentPath }) => {
       </div>
     ) : null;
 
-  // Derived Analytics
+  // Derived Analytics (Students only — exclude Faculty/Admin/Parent/Librarian accounts)
+  const studentOnlyRoster = useMemo(() => {
+    const nonStudentEmails = new Set(
+      (userProfiles || [])
+        .filter((p) => p.role && p.role !== 'STUDENT')
+        .map((p) => String(p.email || '').toLowerCase())
+    );
+    (facultyList || []).forEach((f) => {
+      if (f?.email) nonStudentEmails.add(String(f.email).toLowerCase());
+    });
+    return roster.filter((s) => {
+      const email = String(s?.email || '').toLowerCase();
+      return !nonStudentEmails.has(email);
+    });
+  }, [roster, userProfiles, facultyList]);
+
   const minThreshold = adminSettings?.minAttendanceThreshold || 75;
   const atRiskStudents = useMemo(() => {
-    return roster.filter(s => Number(s.attendanceRate) < minThreshold);
-  }, [roster, minThreshold]);
+    return studentOnlyRoster.filter(s => Number(s.attendanceRate) < minThreshold);
+  }, [studentOnlyRoster, minThreshold]);
 
-  const totalStudents = roster.length;
-  const eligibleStudents = roster.filter(s => Number(s.attendanceRate) >= minThreshold);
-  const overallAvgAttendance = roster.length > 0 
-    ? (roster.reduce((acc, curr) => acc + Number(curr.attendanceRate), 0) / roster.length).toFixed(1)
+  const totalStudents = studentOnlyRoster.length;
+  const eligibleStudents = studentOnlyRoster.filter(s => Number(s.attendanceRate) >= minThreshold);
+  const overallAvgAttendance = studentOnlyRoster.length > 0 
+    ? (studentOnlyRoster.reduce((acc, curr) => acc + Number(curr.attendanceRate), 0) / studentOnlyRoster.length).toFixed(1)
     : 0;
 
   const pendingLeaves = leaves.filter(l => l.status === 'PENDING');
 
   // Filtered Students
   const filteredStudents = useMemo(() => {
-    return roster.filter(st => {
+    return studentOnlyRoster.filter(st => {
       const matchSearch = 
         st.name.toLowerCase().includes(studentSearch.toLowerCase()) ||
         st.rollNo.toLowerCase().includes(studentSearch.toLowerCase()) ||
@@ -284,7 +299,7 @@ export const AdminDashboard = ({ setCurrentPath }) => {
 
       return matchSearch && matchDept && matchStatus;
     });
-  }, [roster, studentSearch, studentDeptFilter, studentStatusFilter, minThreshold]);
+  }, [studentOnlyRoster, studentSearch, studentDeptFilter, studentStatusFilter, minThreshold]);
 
   // Filtered Faculty
   const filteredFaculty = useMemo(() => {
@@ -1068,6 +1083,62 @@ export const AdminDashboard = ({ setCurrentPath }) => {
               </div>
             </div>
 
+          </div>
+
+          {/* Logged-In Students & Faculty List (Synced with Supabase) */}
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Students & Faculty Login Directory</h3>
+                  <p className="text-xs text-slate-500">All Student & Faculty accounts synced with Supabase (`logged_in_students_and_faculty`)</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={loadUserProfiles}
+                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                Refresh List
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {userProfiles
+                .filter((u) => u.role === 'STUDENT' || u.role === 'FACULTY')
+                .map((u) => (
+                  <div key={u.id} className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-slate-900 truncate">{u.name || 'User'}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          u.role === 'FACULTY' ? 'bg-indigo-100 text-indigo-800' : 'bg-blue-100 text-blue-800'
+                        }`}>
+                          {u.role}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 font-mono truncate">{u.email}</p>
+                      <p className="text-[10px] text-slate-400 mt-0.5">
+                        {u.department || 'Information Technology'} {u.roll_no ? `• ${u.roll_no}` : ''}
+                        {u.last_login_at ? ` • Last Login: ${new Date(u.last_login_at).toLocaleString()}` : ' • Never logged in'}
+                      </p>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${
+                      u.is_logged_in
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-slate-200 text-slate-600'
+                    }`}>
+                      {u.is_logged_in ? 'Logged In' : 'Logged Out'}
+                    </span>
+                  </div>
+                ))}
+              {userProfiles.filter((u) => u.role === 'STUDENT' || u.role === 'FACULTY').length === 0 && (
+                <p className="text-xs text-slate-400">No Student or Faculty logins found yet.</p>
+              )}
+            </div>
           </div>
 
         </div>

@@ -921,12 +921,16 @@ export const AppProvider = ({ children }) => {
       setRoster(prev => prev.map(s => s.id === currentUser.id || s.email?.toLowerCase() === currentUser.email?.toLowerCase() ? { ...s, attendanceRate: newRate, status: 'PRESENT' } : s));
     }
 
+    if (!targetSub) {
+      return { success: false, message: 'No subject available to record attendance.' };
+    }
+
     // Append to attendance history with biometric metadata
     const newRecord = {
       id: "att_face_" + Date.now(),
       date: new Date().toISOString().split("T")[0],
       subject: targetSub.name,
-      code: targetSub.code,
+      code: targetSub?.code || 'GEN',
       takenBy: "AI Biometric Verification Engine",
       presentCount: 1,
       absentCount: 0,

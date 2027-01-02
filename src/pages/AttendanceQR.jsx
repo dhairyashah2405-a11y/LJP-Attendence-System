@@ -177,7 +177,10 @@ export const AttendanceQR = ({ setCurrentPath }) => {
   const canvasRef = useRef(null);
 
   // Active subject object
-  const activeSubject = subjects.find(s => s.id === selectedSubjectId) || subjects[0];
+  const activeSubject =
+    subjects.find(s => s.id === selectedSubjectId) ||
+    subjects[0] ||
+    { id: '', name: 'General Lecture', shortName: 'GEN', code: 'N/A', room: 'Campus' };
   const activeSubjectToken = serverQrToken || getSubjectQrToken(activeSubject);
 
   // Generate server-verified QR token with expiry when Faculty/Admin broadcasts

@@ -78,18 +78,19 @@ export const StudentDashboard = ({ setCurrentPath }) => {
   // Filter for Face Recognition verified lectures
   const faceVerifiedHistory = history.filter(h => h.isFaceVerified || h.takenBy?.includes('AI') || h.takenBy?.includes('Biometric'));
 
-  // Particular student attendance metrics
-  const isNewStudent = Boolean(
-    currentUser?.isNewAccount || 
-    (currentUser?.attendanceRate === 0 && currentUser?.email !== 'student.ljp@gmail.com') ||
-    (currentUser?.email !== 'student.ljp@gmail.com' && !roster?.some(s => s.email?.toLowerCase() === currentUser?.email?.toLowerCase() && s.attendanceRate > 0))
-  );
-
   const studentInRoster = roster?.find(
     s => s.email?.toLowerCase() === currentUser?.email?.toLowerCase() || 
          s.rollNo === currentUser?.rollNo ||
          s.id === currentUser?.id
   );
+
+  // Particular student attendance metrics: show "Starting from 0%" whenever the student has 0 recorded attendance
+  const hasRecordedAttendance =
+    Number(currentUser?.attendanceRate || 0) > 0 ||
+    Number(studentInRoster?.attendanceRate || 0) > 0 ||
+    Number(totalConductedLectures || 0) > 0 && Number(totalAttendedLectures || 0) > 0;
+
+  const isNewStudent = Boolean(currentUser?.isNewAccount || !hasRecordedAttendance);
 
   const studentRate = isNewStudent
     ? (currentUser?.attendanceRate !== undefined ? Number(currentUser.attendanceRate) : 0)
@@ -444,7 +445,7 @@ export const StudentDashboard = ({ setCurrentPath }) => {
                 </h2>
                 <p className="text-xs text-slate-500">Semester 5 Information Technology Curriculum</p>
               </div>
-              <span className="text-xs text-slate-500 font-medium">5 Enrolled Courses</span>
+              <span className="text-xs text-slate-500 font-medium">{subjects.length} Enrolled Courses</span>
             </div>
 
             <div className="space-y-3">
